@@ -1,0 +1,8 @@
+{
+  "appId": "veup.kaushalpragati",
+  "appName": "कौशल प्रगति",
+  "webDir": "www",
+  "android": { "allowMixedContent": false, "captureInput": true },
+  "server": { "androidScheme": "https" },
+  "plugins": { "LocalNotifications": { "smallIcon": "ic_stat_kp", "iconColor": "#1E8481" } }
+}

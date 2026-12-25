@@ -1,0 +1,16 @@
+<!DOCTYPE html><html lang="hi"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>कौशल प्रगति – ऐप डाउनलोड</title><link rel="icon" href="../icons/icon-192.png"><link rel="stylesheet" href="../fonts/fonts.css"><style>
+:root{--navy:#1D3256;--teal:#1E8481;--gold:#E7A740;--ink:#222;--muted:#666}
+*{box-sizing:border-box}body{margin:0;font-family:Lato,"Noto Sans Devanagari",Arial,sans-serif;color:var(--ink);background:#F4F5F8;line-height:1.6}
+header{background:var(--navy);color:#fff;padding:28px 18px 22px;text-align:center}header img{width:84px;height:84px;border-radius:20px}
+h1{font-family:"Roboto Slab",serif;margin:10px 0 4px;font-size:26px}header p{margin:0;opacity:.85}
+main{max-width:720px;margin:0 auto;padding:18px}.card{background:#fff;border-radius:14px;padding:18px;margin-bottom:14px;box-shadow:0 1px 3px rgba(0,0,0,.06)}
+.btn{display:block;text-align:center;background:var(--teal);color:#fff;text-decoration:none;font-weight:700;font-size:18px;padding:14px;border-radius:12px}.btn.ghost{background:#fff;color:var(--navy);border:2px solid var(--navy);font-size:15px;padding:10px}
+.ver{color:var(--muted);font-size:14px;text-align:center;margin-top:8px}ol{padding-left:22px}li{margin:6px 0}h2{font-family:"Roboto Slab",serif;color:var(--navy);font-size:19px;margin:0 0 8px}
+.links{display:grid;grid-template-columns:1fr 1fr;gap:10px}details{border-bottom:1px solid #eee;padding:8px 0}summary{font-weight:700;cursor:pointer}footer{text-align:center;color:var(--muted);font-size:13px;padding:10px 0 28px}
+</style></head><body><header><img src="../icons/icon-192.png" alt=""><h1>कौशल प्रगति</h1><p>व्यावसायिक शिक्षा – VT ऐप (Android)</p></header><main>
+<div class="card"><a class="btn" id="dl" href="https://github.com/ve-up/kaushal-pragati/releases/latest/download/KaushalPragati.apk">⬇ ऐप डाउनलोड करें (APK)</a><div class="ver" id="ver">संस्करण जाँचा जा रहा है…</div></div>
+<div class="card"><h2>फ़ोन में कैसे लगाएँ</h2><ol><li>ऊपर का बटन दबाएँ – <b>KaushalPragati.apk</b> डाउनलोड होगी।</li><li>डाउनलोड पूरा होने पर फ़ाइल खोलें।</li><li>फ़ोन पूछेगा <i>"इस स्रोत से ऐप इंस्टॉल करने की अनुमति?"</i> – <b>Settings → Allow</b> (Chrome / Files / WhatsApp के लिए) चुनें।</li><li><b>Install</b> दबाएँ, फिर <b>Open</b>।</li><li>VTP / Admin से मिली User ID और पासवर्ड से लॉगिन करें; पहली बार नया पासवर्ड बनाएँ (8–30 अक्षर, बड़ा-छोटा अक्षर, अंक और @ # ! जैसा चिह्न)।</li></ol>
+<p style="font-size:14px;color:#666">Android 8 या नया फ़ोन चाहिए। ऐप Play Store पर नहीं है – सिर्फ़ इसी पेज / WhatsApp लिंक से लें। नया संस्करण आने पर ऐप खुद "नया APK डाउनलोड करें" बताएगा; डेटा सुरक्षित रहता है।</p></div>
+<div class="card"><h2>अन्य लिंक</h2><div class="links"><a class="btn ghost" href="../faq/">❓ सवाल-जवाब</a><a class="btn ghost" href="../dashboard/">📊 डैशबोर्ड</a></div></div>
+</main><footer>कौशल प्रगति · VE, उत्तर प्रदेश</footer>
+<script>fetch('../apk-version.json?kpcheck='+Date.now()).then(function(r){return r.json()}).then(function(j){document.getElementById('ver').textContent='नवीनतम संस्करण: v'+j.version+(j.notes?' – '+j.notes:'');if(j.apk)document.getElementById('dl').href=j.apk}).catch(function(){document.getElementById('ver').textContent=''})</script></body></html>

@@ -1,0 +1,55 @@
+name: Build Android APK
+# Runs when a tag like v2.0.0 is pushed, or by hand from the Actions tab.
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: '24' }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: '21' }
+      - uses: android-actions/setup-android@v3
+      - name: Read version
+        id: ver
+        run: |
+          echo "name=$(node -p "require('./app/apk-version.json').version")" >> $GITHUB_OUTPUT
+          echo "code=$(node -p "require('./app/apk-version.json').code")" >> $GITHUB_OUTPUT
+      - name: Build web files + sync Capacitor
+        working-directory: mobile
+        run: |
+          npm ci
+          node scripts/build-www.mjs
+          npx cap sync android
+      - name: Write keystore
+        run: echo "${{ secrets.KP_KEYSTORE_B64 }}" | base64 -d > $RUNNER_TEMP/kp.jks
+      - name: Gradle assembleRelease
+        working-directory: mobile/android
+        env:
+          KP_KEYSTORE_PATH: ${{ runner.temp }}/kp.jks
+          KP_KEYSTORE_PASSWORD: ${{ secrets.KP_KEYSTORE_PASSWORD }}
+          KP_KEY_ALIAS: ${{ secrets.KP_KEY_ALIAS }}
+          KP_KEY_PASSWORD: ${{ secrets.KP_KEY_PASSWORD }}
+          KP_VERSION_NAME: ${{ steps.ver.outputs.name }}
+          KP_VERSION_CODE: ${{ steps.ver.outputs.code }}
+        run: |
+          chmod +x gradlew
+          ./gradlew --no-daemon assembleRelease
+          cp app/build/outputs/apk/release/app-release.apk $RUNNER_TEMP/KaushalPragati.apk
+          cp $RUNNER_TEMP/KaushalPragati.apk $RUNNER_TEMP/KaushalPragati-v${{ steps.ver.outputs.name }}.apk
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ steps.ver.outputs.name }}
+          name: कौशल प्रगति v${{ steps.ver.outputs.name }}
+          body_path: app/apk-notes.md
+          make_latest: true
+          files: |
+            ${{ runner.temp }}/KaushalPragati.apk
+            ${{ runner.temp }}/KaushalPragati-v${{ steps.ver.outputs.name }}.apk

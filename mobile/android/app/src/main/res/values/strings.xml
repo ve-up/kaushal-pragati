@@ -1,0 +1,7 @@
+<?xml version='1.0' encoding='utf-8'?>
+<resources>
+    <string name="app_name">कौशल प्रगति</string>
+    <string name="title_activity_main">कौशल प्रगति</string>
+    <string name="package_name">veup.kaushalpragati</string>
+    <string name="custom_url_scheme">veup.kaushalpragati</string>
+</resources>
