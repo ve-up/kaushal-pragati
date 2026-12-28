@@ -107,7 +107,7 @@ Repo → **Settings → Secrets and variables → Actions → New repository sec
 > ⚠ keystore (`.jks`) और पासवर्ड **कभी repo में न डालें**। ZIP को दो सुरक्षित जगह रखें। यह खो गई तो नया APK पुराने ऐप के ऊपर अपडेट नहीं होगा।
 
 ### चरण 10 – पहला APK बनाना
-1. Repo → **Actions → **Build Android APK** → **Run workflow** → main → Run workflow**।
+1. Repo → **Actions** → बाईं ओर **Build Android APK** → **Run workflow** → Branch: main → हरा **Run workflow** बटन।
    * या टैग से: `git tag v2.0.0 && git push --tags`
 2. 10–15 मिनट में run हरा ✅ होगा और **Releases** में `KaushalPragati.apk` आ जाएगा।
 3. **जाँचें:** `…/kaushal-pragati/download/` पर "ऐप डाउनलोड करें" दबाने से APK डाउनलोड हो जाए।
