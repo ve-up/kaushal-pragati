@@ -1,7 +1,7 @@
 // Kaushal Pragati – configuration
 // Paste the Apps Script Web App URL (ending in /exec) below after deployment.
 window.KP_CONFIG = {
-  API_URL: 'PASTE_APPS_SCRIPT_WEB_APP_URL_HERE',
+  API_URL: 'https://script.google.com/macros/s/AKfycbwtnJ2UBNh0eiscXkuRrvyVs_enIKy7FgMssKyJ3HbWjQbfSjiMHdJdi1Lr8PgVf80/exec',
   APP_VERSION: '2.0.0',
   PAGES_URL: 'https://ve-up.github.io/kaushal-pragati/',   // dashboard / admin / verify / apk-version.json
   OFFLINE_LOGIN_DAYS: 30,      // must come online at least once in these many days
