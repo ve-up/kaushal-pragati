@@ -39,7 +39,7 @@ function readDept_() {
   if (last < 2) return [];
   return sh.getRange(2, 1, last - 1, w).getValues().map(function (r, i) {
     var o = {}; DEPT_STU_COLS.forEach(function (c, j) { o[c] = r[j] instanceof Date ? normDob_(r[j]) : String(r[j]).replace(/^'/, ''); });
-    o.inList = String(r[18]) !== 'No'; o.row = i + 2;
+    o.inList = String(r[18]) !== 'No'; o.row = i + 2; o.jr = String(r[w - 2] || '');
     // corrected values (M-12) win over the department's text
     if (r[21]) o.name = String(r[21]); if (r[22]) o.gender = String(r[22]); if (r[23]) o.dob = normDob_(r[23]); if (r[24]) o.father = String(r[24]);
     return o;
@@ -52,7 +52,7 @@ function deptRowsOf_(udise, ay) {
   return cells.map(function (c) {
     var r = sh.getRange(c.getRow(), 1, 1, w).getValues()[0], o = {};
     DEPT_STU_COLS.forEach(function (k, j) { o[k] = r[j] instanceof Date ? normDob_(r[j]) : String(r[j]).replace(/^'/, ''); });
-    o.inList = String(r[18]) !== 'No'; o.row = c.getRow();
+    o.inList = String(r[18]) !== 'No'; o.row = c.getRow(); o.jr = String(r[w - 2] || '');
     if (r[21]) o.name = String(r[21]); if (r[22]) o.gender = String(r[22]); if (r[23]) o.dob = normDob_(r[23]); if (r[24]) o.father = String(r[24]);
     return o;
   }).filter(function (o) { return o.inList && (!ay || o.ay === ay); });
@@ -61,7 +61,7 @@ function deptSchool_(udise) {
   var sh = sheet_('Dept_Schools'); if (!sh || sh.getLastRow() < 2) return null;
   var c = sh.getRange(2, 1, sh.getLastRow() - 1, 1).createTextFinder(String(udise)).matchEntireCell(true).findNext(); if (!c) return null;
   var r = sh.getRange(c.getRow(), 1, 1, TABS.Dept_Schools.length).getValues()[0];
-  return { udise: String(r[0]).replace(/^'/, ''), school: r[1], district: r[2], block: r[3], hosName: r[4], hosMobile: String(r[5]).replace(/^'/, ''), funding: r[6], category: r[7], management: r[8], approvalYear: r[9], lat: r[10], lng: r[11] };
+  return { udise: String(r[0]).replace(/^'/, ''), school: r[1], district: r[2], block: r[3], hosName: r[4], hosMobile: String(r[5]).replace(/^'/, ''), funding: r[6], category: r[7], management: r[8], approvalYear: r[9], lat: r[10], lng: r[11], jobRoles: String(r[14] || '').split(/[,\s]+/).filter(String) };
 }
 /* active mappings of one year: kpid -> {row, batch, vt, jr} */
 function mapIndex_(ay) {
@@ -82,7 +82,8 @@ function deptUpload_(a, req) {
       udise: normUdise_(r.udise), school: r.school || '', district: r.district || '', block: r.block || '',
       cls: Number(r.cls) || 0, deptSec: String(r.deptSec || '').trim(), name: String(r.name || '').trim(), gender: normGender_(r.gender), dob: normDob_(r.dob),
       father: String(r.father || '').trim(), mother: String(r.mother || '').trim(), cat: String(r.cat || '').trim(), cwsn: String(r.cwsn || '').trim(),
-      pen: String(r.pen || '').trim(), srn: String(r.srn || '').trim(), mobile: String(r.mobile || '').replace(/\D/g, '').slice(-10), ay: ay
+      pen: String(r.pen || '').trim(), srn: String(r.srn || '').trim(), mobile: String(r.mobile || '').replace(/\D/g, '').slice(-10), ay: ay,
+      jr: normJr_(r.jr)
     };
     var e = [];
     if (o.udise.length < 9 || o.udise.length > 11) e.push('UDISE');
@@ -101,7 +102,7 @@ function deptUpload_(a, req) {
     if (m && seen[m.kpid]) { out.dupInFile++; return; }
     if (m) {
       seen[m.kpid] = 1; o.kpid = m.kpid;
-      var diff = ['cls', 'deptSec', 'name', 'gender', 'dob', 'father', 'pen', 'srn', 'mobile', 'cat', 'cwsn'].some(function (f) { return String(m[f] || '') !== String(o[f] || ''); }) || m.ay !== ay || !m.inList;
+      var diff = ['cls', 'deptSec', 'name', 'gender', 'dob', 'father', 'pen', 'srn', 'mobile', 'cat', 'cwsn', 'jr'].some(function (f) { return String(m[f] || '') !== String(o[f] || ''); }) || m.ay !== ay || !m.inList;
       if (diff) out.changed++; else out.same++;
       writes.push({ row: m.row, o: o });
     } else { o.kpid = newKpId_(o.udise, taken); seen[o.kpid] = 1; out.newCount++; adds.push(o); }
@@ -115,7 +116,7 @@ function deptUpload_(a, req) {
   function rowOf(o) {
     var r = DEPT_STU_COLS.map(function (c) { var v = o[c] === undefined ? '' : o[c]; return (c === 'udise' || c === 'pen' || c === 'srn' || c === 'mobile' || c === 'kpid') && v !== '' ? "'" + v : v; });
     while (r.length < w) r.push('');
-    r[18] = 'Yes'; r[19] = ver; r[20] = now; r[w - 1] = JSON.stringify(o); return r;
+    r[18] = 'Yes'; r[19] = ver; r[20] = now; r[w - 2] = o.jr || ''; r[w - 1] = JSON.stringify(o); return r;
   }
   writes.forEach(function (x) {
     var keepStd = sh.getRange(x.row, 22, 1, 4).getValues()[0], r = rowOf(x.o);
@@ -129,10 +130,12 @@ function deptUpload_(a, req) {
   bump_('DEPT_VER'); out.version = ver; out.committed = true;
   return out;
 }
+/* job role code as in the curriculum: CON/Q0102 → CON-Q0102 */
+function normJr_(v) { return String(v || '').trim().toUpperCase().replace(/\s+/g, '').replace(/\//g, '-'); }
 function deptUploadSchools_(a, req) {
   var rows = req.rows || [], errors = [], clean = [];
   rows.forEach(function (r, i) {
-    var o = { udise: normUdise_(r.udise), school: String(r.school || '').trim(), district: r.district || '', block: r.block || '', hosName: r.hosName || '', hosMobile: String(r.hosMobile || '').replace(/\D/g, '').slice(-10), funding: r.funding || '', category: r.category || '', management: r.management || '', approvalYear: r.approvalYear || '', lat: r.lat || '', lng: r.lng || '' };
+    var o = { udise: normUdise_(r.udise), school: String(r.school || '').trim(), district: r.district || '', block: r.block || '', hosName: r.hosName || '', hosMobile: String(r.hosMobile || '').replace(/\D/g, '').slice(-10), funding: r.funding || '', category: r.category || '', management: r.management || '', approvalYear: r.approvalYear || '', lat: r.lat || '', lng: r.lng || '', jobRoles: String(r.jobRoles || '').split(/[,;|]+/).map(normJr_).filter(String).join(', ') };
     if (o.udise.length < 9 || o.udise.length > 11 || !o.school) errors.push({ line: i + 2, name: o.school, problem: 'UDISE / स्कूल का नाम' }); else clean.push(o);
   });
   var sh = sheet_('Dept_Schools'), idx = idIndex_(sh), out = { ok: true, total: rows.length, valid: clean.length, errors: errors.slice(0, 200), errorCount: errors.length, newCount: 0, changed: 0 };
@@ -140,13 +143,13 @@ function deptUploadSchools_(a, req) {
   if (!req.commit) return out;
   var ver = 'S' + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyyyMMdd-HHmm'), now = new Date();
   clean.forEach(function (o) {
-    var r = ["'" + o.udise, o.school, o.district, o.block, o.hosName, o.hosMobile ? "'" + o.hosMobile : '', o.funding, o.category, o.management, o.approvalYear, o.lat, o.lng, ver, now, JSON.stringify(o)];
+    var r = ["'" + o.udise, o.school, o.district, o.block, o.hosName, o.hosMobile ? "'" + o.hosMobile : '', o.funding, o.category, o.management, o.approvalYear, o.lat, o.lng, ver, now, o.jobRoles, JSON.stringify(o)];
     var at = idx["'" + o.udise] || idx[o.udise];
     if (at) sh.getRange(at, 1, 1, r.length).setValues([r]); else { sh.appendRow(r); idx[o.udise] = sh.getLastRow(); }
   });
   sheet_('Upload_Log').appendRow([ver, now, a.uid, 'schools', String(req.fileName || ''), rows.length, out.newCount, out.changed, '', 'errors: ' + errors.length]);
   logChange_(a.uid, 'Admin App', 'Dept schools', ver, 'upload', '', out.newCount + ' new / ' + out.changed + ' changed');
-  out.version = ver; out.committed = true; return out;
+  bump_('DEPT_VER'); out.version = ver; out.committed = true; return out;
 }
 
 /* ---------- VT: list of the school's students for one class (for "जॉब रोल में छात्र चुनें") ---------- */
@@ -299,8 +302,9 @@ function adminDept_(a, req) {
     var ds = sheet_('Dept_Students'), schools = sheet_('Dept_Schools');
     return { ok: true, students: Math.max(0, ds.getLastRow() - 1), schools: Math.max(0, schools.getLastRow() - 1), logs: logs, ay: academicYear_() };
   }
-  if (act === 'adminMapReqs') { escalateOld_(); return { ok: true, transfers: readReqs_('Map_Requests').reverse().slice(0, 300), corrections: readReqs_('Corr_Requests').reverse().slice(0, 300) }; }
+  if (act === 'adminMapReqs') { escalateOld_(); return { ok: true, transfers: readReqs_('Map_Requests').reverse().slice(0, 300), corrections: readReqs_('Corr_Requests').reverse().slice(0, 300), schools: readReqs_('School_Requests').reverse().slice(0, 300) }; }
   if (act === 'adminMasterUpload') return masterUpload_(a, req);
+  if (act === 'adminMapReqAct' && req.kind === 'school') return decideSchool_(a, req);
   if (act === 'adminMapReqAct') return req.kind === 'corr' ? decideCorr_(a, req.id, !!req.approve, req.note) : decideTransfer_(a.uid, req.id, !!req.approve, req.note, true);
   return { ok: false, error: 'unknown_action' };
 }
@@ -332,4 +336,72 @@ function masterUpload_(a, req) {
   sheet_('Upload_Log').appendRow([ver, new Date(), a.uid, k === 'org' ? 'places' : 'experts', String(req.fileName || ''), rows.length, out.newCount, out.changed, '', 'errors: ' + errors.length]);
   bump_('MASTER_VER');
   out.committed = true; out.version = ver; out.saved = res.saved; return out;
+}
+
+/* ---------- v2.0.1: VT chooses school / VTP / sector / job role himself; schools come from the department list ---------- */
+/* compact list: [udise, school, district, block, jobRoles[], {class: students}] – cached per department-list version */
+function schoolList_(u, req) {
+  var ver = ver_('DEPT_VER') + '-' + academicYear_(), cc = CacheService.getScriptCache();
+  if (req.ver && req.ver === ver) return { ok: true, ver: ver, same: true };
+  var n = Number(cc.get('sl_' + ver + '_n') || 0);
+  if (n) { var parts = cc.getAll(Array.apply(null, Array(n)).map(function (x, i) { return 'sl_' + ver + '_' + i; })), txt = '', okAll = true;
+    for (var i = 0; i < n; i++) { var p = parts['sl_' + ver + '_' + i]; if (!p) { okAll = false; break; } txt += p; }
+    if (okAll) return { ok: true, ver: ver, schools: JSON.parse(txt) }; }
+  var ay = academicYear_(), by = {};
+  v2cols_('Dept_Students', ['UDISE', 'School', 'District', 'Block', 'Class', 'In Latest List', 'Academic Year', 'Job Role Code']).forEach(function (r) {
+    if (v2s_(r[6]) !== ay || /^no$/i.test(v2s_(r[5]))) return;
+    var ud = normUdise_(r[0]); if (!ud) return;
+    var o = by[ud] = by[ud] || [ud, v2s_(r[1]), v2s_(r[2]).toUpperCase(), v2s_(r[3]), {}, {}];
+    var c = String(Number(r[4]) || ''); if (c) o[5][c] = (o[5][c] || 0) + 1;
+    var j = v2s_(r[7]); if (j) o[4][j] = 1;
+  });
+  v2cols_('Dept_Schools', ['UDISE', 'School', 'District', 'Block', 'VE Job Roles']).forEach(function (r) {
+    var ud = normUdise_(r[0]); if (!ud) return;
+    var o = by[ud] = by[ud] || [ud, '', '', '', {}, {}];
+    if (v2s_(r[1])) o[1] = v2s_(r[1]); if (v2s_(r[2])) o[2] = v2s_(r[2]).toUpperCase(); if (v2s_(r[3])) o[3] = v2s_(r[3]);
+    String(r[4] || '').split(/[,\s]+/).filter(String).forEach(function (j) { o[4][j] = 1; });
+  });
+  var list = Object.keys(by).map(function (k) { var o = by[k]; o[4] = Object.keys(o[4]).sort(); return o; }).filter(function (o) { return o[1]; }).sort(function (a, b) { return a[2] === b[2] ? (a[1] < b[1] ? -1 : 1) : (a[2] < b[2] ? -1 : 1); });
+  try { var t = JSON.stringify(list), k = 0, put = {}; for (var i2 = 0; i2 < t.length; i2 += 90000) put['sl_' + ver + '_' + (k++)] = t.slice(i2, i2 + 90000); put['sl_' + ver + '_n'] = String(k); var ks = Object.keys(put); for (var j2 = 0; j2 < ks.length; j2 += 20) { var part = {}; ks.slice(j2, j2 + 20).forEach(function (x) { part[x] = put[x]; }); cc.putAll(part, 21600); } } catch (e) {}
+  return { ok: true, ver: ver, schools: list };
+}
+/* one school: class-wise students, approved job roles and the VE batches other VTs already run there (duplicate warning) */
+function schoolInfo_(u, req) {
+  var ud = normUdise_(req.udise); if (!ud) return { ok: false, error: 'udise' };
+  var ay = academicYear_(), rows = deptRowsOf_(ud, ay), cls = {}, jrs = {};
+  rows.forEach(function (o) { cls[o.cls] = (cls[o.cls] || 0) + 1; if (o.jr) jrs[o.jr] = 1; });
+  var sch = deptSchool_(ud); if (sch) (sch.jobRoles || []).forEach(function (j) { jrs[j] = 1; });
+  var sh = sheet_('Sections'), last = sh.getLastRow(), batches = [], w = TABS.Sections.length, names = {};
+  try { var us = sheet_('Users'); if (us.getLastRow() > 1) us.getRange(2, 1, us.getLastRow() - 1, 2).getValues().forEach(function (r) { names[String(r[0]).toLowerCase()] = String(r[1]); }); } catch (e) {}
+  if (last > 1) sh.getRange(2, 1, last - 1, w).getValues().forEach(function (r) {
+    var x; try { x = JSON.parse(r[w - 1]); } catch (e) { return; }
+    if (!x || x.active === false || normUdise_(x.udise) !== ud || String(x.vt).toLowerCase() === u.uid.toLowerCase()) return;
+    batches.push({ id: x.id, vt: x.vt, vtName: names[String(x.vt).toLowerCase()] || '', jr: x.jr, jrName: x.jrName, cls: x.cls, sec: x.sec });
+  });
+  return { ok: true, udise: ud, school: sch, classes: cls, jobRoles: Object.keys(jrs).sort(), batches: batches, students: rows.length };
+}
+/* school not in the list → request to the Admin; the VT waits until it is approved */
+function schoolReq_(u, req) {
+  var ud = normUdise_(req.udise), name = String(req.school || '').trim(), why = String(req.reason || '').trim();
+  if (ud.length < 9 || ud.length > 11 || name.length < 3 || !req.district) return { ok: false, error: 'fields' };
+  var open = readReqs_('School_Requests').filter(function (r) { return r['VT ID'].toLowerCase() === u.uid.toLowerCase() && r.Status === 'Pending'; });
+  if (open.length) return { ok: false, error: 'pending', id: open[0].ID };
+  var id = 'SR-' + Utilities.formatDate(new Date(), 'Asia/Kolkata', 'yyMMdd') + '-' + Utilities.getUuid().slice(0, 4).toUpperCase();
+  var o = { id: id, vt: u.uid, udise: ud, school: name, district: String(req.district).toUpperCase(), block: String(req.block || ''), reason: why, mobile: String(req.mobile || '') };
+  sheet_('School_Requests').appendRow([id, new Date(), u.uid, String(req.vtName || u.name || ''), o.mobile ? "'" + o.mobile : '', "'" + ud, name, o.district, o.block, why, 'Pending', '', '', '', JSON.stringify(o)]);
+  return { ok: true, id: id };
+}
+function mySchoolReq_(u) {
+  var l = readReqs_('School_Requests').filter(function (r) { return r['VT ID'].toLowerCase() === u.uid.toLowerCase(); });
+  var r = l[l.length - 1]; if (!r) return { ok: true, req: null };
+  return { ok: true, req: { id: r.ID, udise: r.UDISE, school: r.School, district: r.District, block: r.Block, status: r.Status, note: r.Note, created: r.Created } };
+}
+function decideSchool_(a, req) {
+  var r = readReqs_('School_Requests').filter(function (x) { return x.ID === req.id; })[0];
+  if (!r || r.Status !== 'Pending') return { ok: false, error: 'state' };
+  var sh = sheet_('School_Requests'), now = new Date(), approve = !!req.approve;
+  sh.getRange(r.row, 11, 1, 4).setValues([[approve ? 'Approved' : 'Rejected', a.uid, now, String(req.note || '')]]);
+  if (approve) deptUploadSchools_(a, { commit: true, fileName: 'school request ' + r.ID, rows: [{ udise: r.UDISE, school: req.school || r.School, district: req.district || r.District, block: req.block || r.Block, jobRoles: req.jobRoles || '' }] });
+  logChange_(a.uid, 'Admin App', 'School request', r.ID, approve ? 'approve' : 'reject', r.UDISE, String(req.note || ''));
+  return { ok: true };
 }

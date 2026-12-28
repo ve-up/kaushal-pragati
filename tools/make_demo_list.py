@@ -18,7 +18,12 @@ def main():
     sch = {s[0]: s for s in json.load(open('app/data/schools.json'))}
     y = datetime.date.today().year if datetime.date.today().month >= 4 else datetime.date.today().year - 1
     wb = Workbook(); ws = wb.active; ws.title = 'Students'
-    H = ['UDISE', 'School', 'District', 'Block', 'Class', 'Section', 'Student Name', 'Gender', 'Date of Birth', 'Father Name', 'Mother Name', 'Social Category', 'CWSN', 'PEN', 'SRN', 'Mobile']
+    H = ['UDISE', 'School', 'District', 'Block', 'Class', 'Section', 'Student Name', 'Gender', 'Date of Birth', 'Father Name', 'Mother Name', 'Social Category', 'CWSN', 'PEN', 'SRN', 'Mobile', 'Job Role Code']
+    # v2.0.1: every school runs 2 job roles (one for 9–10, one for 11–12); a student's row carries his VE job role
+    JR910 = ['CON-Q0102', 'SSC-Q2212', 'BWS-Q0101', 'RAS-Q0101', 'MEP-Q0202']; JR1112 = ['RAS-Q0104', 'MEP-Q0211', 'BWS-Q0102', 'SSC-Q2210', 'ASC-Q1402']
+    jrs = {u: (JR910[k % len(JR910)], JR1112[k % len(JR1112)]) for k, u in enumerate(pick)}
+    BL = ['CHINHAT', 'BAKSHI KA TALAB', 'KAKORI', 'MAL', 'MALIHABAD', 'MOHANLALGANJ', 'SAROJINI NAGAR', 'GOSAINGANJ']
+    blk = {u: (sch.get(u, [0, 0, 0, ''])[3] or BL[k % len(BL)]) for k, u in enumerate(pick)}
     ws.append(H); pen = 30000000000; n = 0
     for u in pick:
         s = sch.get(u, [u, 'DEMO SCHOOL ' + u, 'LUCKNOW', ''])
@@ -29,14 +34,14 @@ def main():
                     age = cls + 5 + random.choice([0, 0, 0, 1, 1, -0])
                     dob = datetime.date(y - age, random.randint(1, 12), random.randint(1, 28))
                     pen += random.randint(1, 999); n += 1
-                    ws.append(['0' + u, s[1], s[2], s[3] or '', cls, sec, (fn + ' ' + sur).upper(), g, dob.strftime('%d/%m/%Y'),
+                    ws.append(['0' + u, s[1], s[2], blk[u], cls, sec, (fn + ' ' + sur).upper(), g, dob.strftime('%d/%m/%Y'),
                                (random.choice(MEN) + ' ' + sur).upper(), (random.choice(WOMEN) + ' ' + ('Devi' if random.random() < .5 else sur)).upper(),
-                               random.choice(CATS), 'Yes' if random.random() < .02 else 'No', str(pen) if random.random() < .9 else '', 'SRN' + str(n).zfill(6), ''])
+                               random.choice(CATS), 'Yes' if random.random() < .02 else 'No', str(pen) if random.random() < .9 else '', 'SRN' + str(n).zfill(6), '', jrs[u][0] if cls <= 10 else jrs[u][1]])
     ws2 = wb.create_sheet('Schools')
-    ws2.append(['UDISE', 'School', 'District', 'Block', 'HOS Name', 'HOS Mobile', 'Funding (Samagra / PM Shri)', 'School Category', 'Management', 'VE Approval Year'])
+    ws2.append(['UDISE', 'School', 'District', 'Block', 'HOS Name', 'HOS Mobile', 'Funding (Samagra / PM Shri)', 'School Category', 'Management', 'VE Approval Year', 'VE Job Roles'])
     for u in pick:
         s = sch.get(u, [u, 'DEMO SCHOOL ' + u, 'LUCKNOW', ''])
-        ws2.append(['0' + u, s[1], s[2], s[3] or '', 'DEMO PRINCIPAL ' + u[-3:], '', random.choice(['Samagra Shiksha', 'Samagra Shiksha', 'PM Shri']), 'Secondary / Sr. Secondary', 'Govt.', random.choice(['2014-15', '2017-18', '2019-20', '2022-23'])])
+        ws2.append(['0' + u, s[1], s[2], blk[u], 'DEMO PRINCIPAL ' + u[-3:], '', random.choice(['Samagra Shiksha', 'Samagra Shiksha', 'PM Shri']), 'Secondary / Sr. Secondary', 'Govt.', random.choice(['2014-15', '2017-18', '2019-20', '2022-23']), ', '.join(jrs[u])])
     for w in (ws, ws2):
         for c in w[1]: c.font = Font(bold=True, color='FFFFFF'); c.fill = PatternFill('solid', fgColor='1D3256'); c.alignment = Alignment(wrap_text=True)
         w.freeze_panes = 'A2'
@@ -45,7 +50,9 @@ def main():
     for line in ['यह डेमो सूची है – नाम काल्पनिक हैं। विभाग की असली सूची इसी कॉलम-क्रम में Admin App → "विभाग की सूची" से अपलोड करें।',
                  'Students: हर छात्र की एक पंक्ति (कक्षा 9–12)। UDISE 11 अंक (0 से शुरू) या 10 अंक – दोनों चलेंगे।',
                  'पहचान: PEN → नहीं तो SRN → नहीं तो स्कूल + नाम + पिता + जन्म-तिथि। हर छात्र की KP ID अपने-आप बनती है और हर साल वही रहती है।',
-                 'Schools: स्कूल व प्रधानाचार्य (HOS) का विवरण, फ़ंडिंग (Samagra / PM Shri)।']:
+                 'Job Role Code: छात्र का VE जॉब रोल (जैसे CON-Q0102 या CON/Q0102)। VT ऐप में उस स्कूल के यही जॉब रोल दिखेंगे; कॉलम खाली हो तो सेक्टर के सारे।',
+                 'Schools: स्कूल व प्रधानाचार्य (HOS) का विवरण, फ़ंडिंग (Samagra / PM Shri), VE Job Roles (स्कूल में स्वीकृत जॉब रोल, कॉमा से)।',
+                 'VT ऐप में स्कूल सिर्फ़ इसी सूची से चुना जाता है (UDISE के 2–3 अंक या नाम से खोज)। स्कूल न मिले तो VT Admin को अनुरोध भेजता है।']:
         ws3.append([line])
     ws3.column_dimensions['A'].width = 120
     wb.save(out); print(out, n, 'students', len(pick), 'schools')

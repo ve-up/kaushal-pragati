@@ -28,8 +28,8 @@ function readSheetRows(file, sheetHint) {
   }); });
 }
 function pick(r, names) { var ks = Object.keys(r); for (var i = 0; i < names.length; i++) { var k = ks.filter(function (x) { return x.trim().toLowerCase() === names[i].toLowerCase(); })[0]; if (k !== undefined && r[k] !== '') return String(r[k]).trim(); } return ''; }
-var MAP_STU = { udise: ['UDISE', 'UDISE Code'], school: ['School', 'School Name', 'स्कूल'], district: ['District', 'ज़िला'], block: ['Block', 'ब्लॉक'], cls: ['Class', 'कक्षा'], deptSec: ['Section', 'Dept Section', 'सेक्शन'], name: ['Student Name', 'Name', 'छात्र का नाम'], gender: ['Gender', 'लिंग'], dob: ['Date of Birth', 'DOB', 'जन्म तिथि'], father: ['Father Name', "Father's Name", 'पिता का नाम'], mother: ['Mother Name', "Mother's Name", 'माता का नाम'], cat: ['Social Category', 'Category', 'वर्ग'], cwsn: ['CWSN'], pen: ['PEN'], srn: ['SRN'], mobile: ['Mobile', 'मोबाइल'] };
-var MAP_SCH = { udise: ['UDISE'], school: ['School', 'School Name'], district: ['District'], block: ['Block'], hosName: ['HOS Name', 'Principal', 'प्रधानाचार्य'], hosMobile: ['HOS Mobile', 'Principal Mobile'], funding: ['Funding (Samagra / PM Shri)', 'Funding'], category: ['School Category', 'Category'], management: ['Management'], approvalYear: ['VE Approval Year', 'Approval Year'] };
+var MAP_STU = { udise: ['UDISE', 'UDISE Code'], school: ['School', 'School Name', 'स्कूल'], district: ['District', 'ज़िला'], block: ['Block', 'ब्लॉक'], cls: ['Class', 'कक्षा'], deptSec: ['Section', 'Dept Section', 'सेक्शन'], name: ['Student Name', 'Name', 'छात्र का नाम'], gender: ['Gender', 'लिंग'], dob: ['Date of Birth', 'DOB', 'जन्म तिथि'], father: ['Father Name', "Father's Name", 'पिता का नाम'], mother: ['Mother Name', "Mother's Name", 'माता का नाम'], cat: ['Social Category', 'Category', 'वर्ग'], cwsn: ['CWSN'], pen: ['PEN'], srn: ['SRN'], mobile: ['Mobile', 'मोबाइल'], jr: ['Job Role Code', 'Job Role', 'QP Code', 'जॉब रोल'] };
+var MAP_SCH = { udise: ['UDISE'], school: ['School', 'School Name'], district: ['District'], block: ['Block'], hosName: ['HOS Name', 'Principal', 'प्रधानाचार्य'], hosMobile: ['HOS Mobile', 'Principal Mobile'], funding: ['Funding (Samagra / PM Shri)', 'Funding'], category: ['School Category', 'Category'], management: ['Management'], approvalYear: ['VE Approval Year', 'Approval Year'], jobRoles: ['VE Job Roles', 'Job Role Codes', 'Job Roles', 'जॉब रोल'] };
 var MAP_ORG = { name: ['Name', 'Organisation', 'संस्था'], district: ['District', 'ज़िला'], block: ['Block', 'ब्लॉक'], owner: ['Contact Person', 'Owner', 'संपर्क व्यक्ति'], contact: ['Mobile', 'Contact No', 'मोबाइल'], email: ['Email'], type: ['Type', 'प्रकार'], sectors: ['Sectors', 'Sector', 'सेक्टर'], offers: ['Offers', 'Can Offer', 'सुविधा'], address: ['Address', 'पता'], pin: ['PIN', 'Pin Code'], mou: ['MoU'], seats: ['OJT Seats', 'HoP Seats', 'Seats'] };
 var MAP_EXP = { name: ['Name', 'नाम'], district: ['District', 'ज़िला'], block: ['Block', 'ब्लॉक'], designation: ['Designation', 'पद'], mobile: ['Mobile', 'मोबाइल'], email: ['Email'], organisation: ['Organisation', 'संस्था'], sector: ['Sector', 'Expertise', 'सेक्टर'], address: ['Address', 'पता'] };
 function mapRows(rows, M) { return rows.map(function (r) { var o = {}; Object.keys(M).forEach(function (k) { o[k] = pick(r, M[k]); }); return o; }).filter(function (o) { return Object.keys(o).some(function (k) { return o[k]; }); }); }
@@ -94,9 +94,18 @@ function tabRequests() {
     };
     var tbl = function (list, kind, head) { return '<div class="scroll-x"><table class="tbl"><tr><th>ID</th><th>छात्र</th><th>' + head + '</th><th>कारण</th><th>स्थिति</th><th></th></tr>' + (list.length ? list.map(function (q) { return row(q, kind); }).join('') : '<tr><td colspan="6" class="muted">कोई अनुरोध नहीं</td></tr>') + '</table></div>'; };
     var showAll = !!A.reqAll, fT = showAll ? T : T.filter(open), fC = showAll ? C : C.filter(open);
-    body('<div class="card"><div class="row between"><h2 style="margin:0">छात्र स्थानांतरण अनुरोध (' + T.filter(open).length + ' बाकी)</h2><label class="tick small"><input type="checkbox" id="rqAll"' + (showAll ? ' checked' : '') + '> सभी दिखाएँ</label></div><p class="tiny muted">जिस VT के पास छात्र है वह 7 दिन में जवाब न दे तो अनुरोध "Escalated" होकर यहाँ आता है।</p>' + tbl(fT, 'transfer', 'VT → VT') + '</div>' +
+    var SR = r.schools || [], fS = showAll ? SR : SR.filter(function (q) { return q.Status === 'Pending'; });
+    var srHtml = '<div class="card"><h2>स्कूल जोड़ने के अनुरोध (' + SR.filter(function (q) { return q.Status === 'Pending'; }).length + ' बाकी)</h2><p class="tiny muted">VT का स्कूल विभाग की सूची में नहीं था। स्वीकार करने पर स्कूल "स्कूल सूची" में जुड़ जाएगा और VT आगे बढ़ सकेगा।</p><div class="scroll-x"><table class="tbl"><tr><th>ID</th><th>VT</th><th>स्कूल</th><th>ज़िला / ब्लॉक</th><th>टिप्पणी</th><th>स्थिति</th><th></th></tr>' +
+      (fS.length ? fS.map(function (q) { return '<tr><td class="small">' + esc(q.ID) + '<br><span class="tiny muted">' + esc(q.Created) + '</span></td><td class="small">' + esc(q['VT ID']) + '<br>' + esc(q['VT Name']) + '<br><span class="tiny">' + esc(q.Mobile) + '</span></td><td class="small"><b>' + esc(q.School) + '</b><br>UDISE ' + esc(q.UDISE) + '</td><td class="small">' + esc(q.District) + ' / ' + esc(q.Block) + '</td><td class="small">' + esc(q.Reason) + '</td><td><span class="badge ' + (q.Status === 'Pending' ? 'draft' : '') + '">' + esc(q.Status) + '</span>' + (q.Note ? '<br><span class="tiny">' + esc(q.Note) + '</span>' : '') + '</td><td>' + (q.Status === 'Pending' ? '<button class="btn teal sm" data-sr="' + esc(q.ID) + '|1">✓ स्वीकार</button> <button class="btn ghost sm" data-sr="' + esc(q.ID) + '|0">✕ अस्वीकार</button>' : '') + '</td></tr>'; }).join('') : '<tr><td colspan="7" class="muted">कोई अनुरोध नहीं</td></tr>') + '</table></div></div>';
+    body(srHtml + '<div class="card"><div class="row between"><h2 style="margin:0">छात्र स्थानांतरण अनुरोध (' + T.filter(open).length + ' बाकी)</h2><label class="tick small"><input type="checkbox" id="rqAll"' + (showAll ? ' checked' : '') + '> सभी दिखाएँ</label></div><p class="tiny muted">जिस VT के पास छात्र है वह 7 दिन में जवाब न दे तो अनुरोध "Escalated" होकर यहाँ आता है।</p>' + tbl(fT, 'transfer', 'VT → VT') + '</div>' +
       '<div class="card"><h2>छात्र विवरण सुधार अनुरोध (' + C.filter(open).length + ' बाकी)</h2>' + tbl(fC, 'corr', 'सुधार') + '</div>');
     $('#rqAll').onchange = function () { A.reqAll = this.checked; tabRequests(); };
+    $$('[data-sr]').forEach(function (b) { b.onclick = function () {
+      var k = b.dataset.sr.split('|'), approve = k[1] === '1', q = SR.filter(function (x) { return x.ID === k[0]; })[0], extra = {};
+      if (approve) { var jr = prompt('इस स्कूल के स्वीकृत जॉब रोल कोड (कॉमा से, वैकल्पिक – जैसे CON-Q0102):', ''); if (jr === null) return; extra.jobRoles = jr; var nm = prompt('स्कूल का नाम (सुधारें अगर ज़रूरी):', q.School); if (nm === null) return; extra.school = nm; }
+      var note = approve ? '' : prompt('अस्वीकार करने का कारण (VT को दिखेगा):', ''); if (!approve && note === null) return;
+      api('adminMapReqAct', Object.assign({ kind: 'school', id: k[0], approve: approve, note: note || '' }, extra)).then(function (x) { if (!x.ok) return fail(x); toast(approve ? 'स्कूल जुड़ा ✓' : 'अस्वीकार ✓'); memoClear(); tabRequests(); });
+    }; });
     $$('[data-ra]').forEach(function (b) { b.onclick = function () {
       var k = b.dataset.ra.split('|'), approve = k[2] === '1';
       var note = approve ? '' : prompt('अस्वीकार करने का कारण (VT को दिखेगा):', '');
@@ -160,7 +169,7 @@ function tabTests() {
   }).catch(function (e) { toast(e.message); });
 }
 
-/* ---------- A2-01: VT preset (school, VTP, VC, sector, job roles) in the VT user form; C-05 HOS scope ---------- */
+/* ---------- C-05: HOS / VC / PMU scope in the admin user form (v2.0.1: VT preset removed) ---------- */
 (function () {
   var _um = userModal;
   userModal = function (kind, x) {
@@ -184,23 +193,7 @@ function tabTests() {
       };
       return;
     }
-    x = x || {};
-    var pa = $('#uA', box).closest('label');
-    var div = document.createElement('div');
-    div.innerHTML = '<h3 style="margin-top:12px">पहले से भरा विवरण (VT सेटअप में दिखेगा)</h3><p class="tiny muted">VT बदल सकता है, पर कारण लिखकर (A2-01)।</p>' +
-      '<div class="grid2"><div><label>स्कूल UDISE</label><input id="uPu" inputmode="numeric" value="' + esc(x.udise || '') + '"></div><div><label>VTP</label><select id="uPv"><option value="">—</option>' + (A.vtps || []).map(function (v) { return opt(v, v, x.vtp || ''); }).join('') + '</select></div>' +
-      '<div><label>VC (Vocational Coordinator)</label><input id="uPc" value="' + esc(x.vc || '') + '"></div><div><label>सेक्टर</label><input id="uPs" value="' + esc(x.sector || '') + '"></div>' +
-      '<div><label>ज़िला</label><select id="uPd"><option value="">—</option>' + (A.districts || []).map(function (d) { return opt(d, d, x.district || ''); }).join('') + '</select></div><div><label>ब्लॉक</label><input id="uPb" value="' + esc(x.block || '') + '"></div></div>' +
-      '<label>जॉब रोल कोड (कॉमा से)</label><input id="uPj" placeholder="जैसे CON-Q0102, ELE-Q3101" value="' + esc(Array.isArray(x.jobRoles) ? x.jobRoles.join(', ') : (x.jobRoles || '')) + '">';
-    pa.parentNode.insertBefore(div, pa);
-    var ok2 = $('#mOk', box);
-    ok2.onclick = function () {
-      var row = { uid: $('#uI', box).value.trim(), name: $('#uN', box).value.trim(), mobile: $('#uM', box).value.trim(), active: $('#uA', box).checked,
-        udise: $('#uPu', box).value.trim(), vtp: $('#uPv', box).value, vc: $('#uPc', box).value.trim(), sector: $('#uPs', box).value.trim(), district: $('#uPd', box).value, block: $('#uPb', box).value.trim(), jobRoles: $('#uPj', box).value.split(/[,\s]+/).filter(Boolean) };
-      if (!row.uid || !row.name) return toast('User ID और नाम भरें');
-      if (row.udise && !/^\d{9,11}$/.test(row.udise)) return toast('UDISE 11 अंक का हो');
-      api('adminSaveUser', { kind: 'vt', row: row, newPassword: $('#uP', box).value || '' }).then(function (s) { if (!s.ok) return fail(s); closeModal(); toast('सहेजा ✓'); tabUsers(); });
-    };
+    // v2.0.1: no VT preset – the VT chooses school, VTP, sector and job role in the app
   };
 })();
 

@@ -186,20 +186,15 @@ function viewSetup(n) {
 /* ---------- Step 1: profile & school ---------- */
 var _presetEdit = false;
 function setupProfile() {
+  // v2.0.1: the VT chooses school, VTP, sector and job role himself (no Admin preset). Schools come from the department list.
   var p = S.profile || { name: S.user.name || '', mobile: S.user.mobile || '' };
-  var pre = (S.user && S.user.preset) || null;   // v2.0 A2-01: filled by the Admin
-  if (pre && !p.udise && pre.udise) p = Object.assign({}, p, { udise: pre.udise, school: pre.school || '', district: pre.district || '', block: pre.block || '' });
-  if (pre && !p.vtp && pre.vtp) p = Object.assign({}, p, { vtp: pre.vtp });
-  var locked = !!(p.udise && S.forms.length), showPick = !locked && (!pre || !pre.udise || _presetEdit || !p.udise), lockVtp = pre && pre.vtp && !_presetEdit;
-  var vtps = S.vtps.slice(); if (p.vtp && vtps.indexOf(p.vtp) < 0) vtps.unshift(p.vtp);
+  var locked = !!(p.udise && S.forms.length), showPick = !locked, wasSetup = !!p.setupDone;
+  var vtps = vtpList(); if (p.vtp && vtps.indexOf(p.vtp) < 0) vtps.unshift(p.vtp);
   var dt = defTerm();
   render('<div class="card">' + stepHeader(1).replace('<h1>', '<h1 style="margin-top:0">') +
-    (pre ? '<div class="alert info small"><b>🏛 ' + L('Admin द्वारा पहले से भरा', 'Pre-filled by Admin') + '</b><br>' +
-      [pre.school ? L('स्कूल', 'School') + ': ' + esc(pre.school) + ' (' + esc(pre.udise) + ')' : '', pre.vtp ? 'VTP: ' + esc(pre.vtp) : '', pre.vc ? 'VC: ' + esc(pre.vc) : '', pre.sector ? L('सेक्टर', 'Sector') + ': ' + esc(pre.sector) : '', (pre.jobRoles || []).length ? L('जॉब रोल', 'Job roles') + ': ' + esc(pre.jobRoles.map(function (c) { var j = role(c); return j ? j.name : c; }).join(', ')) : ''].filter(String).join('<br>') +
-      (locked ? '' : '<div style="margin-top:6px"><button class="btn ghost sm" id="pEdit">' + (_presetEdit ? '↺ ' + L('Admin वाला ही रखें', 'Keep Admin values') : '✎ ' + L('कुछ गलत है? बदलें (कारण सहित)', 'Something wrong? Change (with reason)')) + '</button></div>') + '</div>' : '') +
     '<label>' + L('VT का नाम', 'VT name') + ' <span class="req">*</span></label><input id="pName" value="' + esc(p.name) + '" maxlength="80">' +
     '<label>' + L('मोबाइल नंबर', 'Mobile number') + ' <span class="req">*</span></label><input id="pMob" inputmode="numeric" maxlength="10" value="' + esc(p.mobile) + '">' +
-    '<label>' + L('VTP (प्रशिक्षण प्रदाता)', 'VTP (training provider)') + ' <span class="req">*</span></label><select id="pVtp"' + (lockVtp ? ' disabled' : '') + '><option value="">— ' + L('चुनें', 'Select') + ' —</option>' + vtps.map(function (v) { return opt(v, v, p.vtp); }).join('') + '</select>' +
+    '<label>' + L('VTP (प्रशिक्षण प्रदाता)', 'VTP (training provider)') + ' <span class="req">*</span></label><select id="pVtp"><option value="">— ' + L('चुनें', 'Select') + ' —</option>' + vtps.map(function (v) { return opt(v, v, p.vtp); }).join('') + '</select>' +
     '<label>' + L('इस स्कूल में कार्यभार ग्रहण तिथि', 'Joining date at this school') + '</label><input id="pJoin" type="date" max="' + today() + '" value="' + esc(p.joining || '') + '">' +
     '<h2 style="margin-top:18px">' + L('शैक्षणिक सत्र (Pace की गणना के लिए)', 'Academic term (for pace)') + '</h2>' +
     '<div class="grid2"><div><label>' + L('सत्र आरंभ', 'Term start') + ' <span class="req">*</span></label><input id="pTs" type="date" value="' + esc(p.termStart || dt.start) + '"></div>' +
@@ -209,21 +204,20 @@ function setupProfile() {
     '<h2 style="margin-top:18px">' + L('विद्यालय', 'School') + '</h2>' +
     (p.udise ? '<div class="card tight" style="background:var(--pearl)"><b>' + esc(p.school) + '</b><div class="small">UDISE: ' + esc(p.udise) + ' · ' + esc(p.district) + (p.block ? ' · ' + esc(p.block) : '') + '</div></div>' : '') +
     (locked ? '<p class="small muted">' + L('इस स्कूल पर एंट्री हो चुकी है, इसलिए स्कूल बदला नहीं जा सकता।', 'Entries already exist for this school, so it cannot be changed.') + '</p>' :
-      showPick ? '<div id="schoolPick"><p class="small muted">' + L('स्कूल सूची लोड हो रही है…', 'Loading school list…') + '</p></div>' : '') +
-    '<div id="pBlockBox"></div>' +
-    (pre && _presetEdit ? '<label>' + L('Admin वाली जानकारी बदलने का कारण', 'Reason for changing Admin values') + ' <span class="req">*</span></label><input id="pWhy" maxlength="200" placeholder="' + L('जैसे: मेरा स्कूल बदल गया है', 'e.g. my school has changed') + '">' : '') +
+      '<div id="schoolPick"><p class="small muted">' + L('विभाग की सूची से स्कूल लोड हो रहे हैं…', 'Loading schools from the department list…') + '</p></div>') +
+    '<div id="pWhyBox" class="hidden"><label>' + L('स्कूल बदलने का कारण', 'Reason for changing the school') + ' <span class="req">*</span></label><input id="pWhy" maxlength="200" placeholder="' + L('जैसे: मेरा तबादला हो गया है', 'e.g. I have been transferred') + '"></div>' +
     stepButtons(1) + '</div>');
-  var pe = $('#pEdit'); if (pe) pe.onclick = function () { _presetEdit = !_presetEdit; setupProfile(); };
   function termCheck() { var ch = $('#pTs').value !== dt.start || $('#pTe').value !== dt.end; $('#pTermWhyBox').classList.toggle('hidden', !ch); }
   $('#pTs').onchange = termCheck; $('#pTe').onchange = termCheck; termCheck();
-  if (!showPick && p.udise && !p.block && !locked) {   // pre-filled school without a block: ask only the block
-    $('#pBlockBox').innerHTML = '<label>' + L('ब्लॉक', 'Block') + ' <span class="req">*</span></label><select id="pBlock"><option value="">— ' + L('चुनें', 'Select') + ' —</option></select>';
-    loadSchools().then(function (list) { var bl = blocksOf(list, p.district); if (bl.length) $('#pBlock').innerHTML += bl.map(function (x) { return opt(x, x, p.blockByVt); }).join(''); else $('#pBlockBox').innerHTML = '<label>' + L('ब्लॉक का नाम', 'Block name') + ' <span class="req">*</span></label><input id="pBlock" maxlength="60" value="' + esc(p.blockByVt || '') + '">'; }).catch(function () {});
-    $('#pBlockBox').onchange = $('#pBlockBox').oninput = function () { if (picked) picked.blockByVt = $('#pBlock').value.trim(); };
+  var picked = p.udise ? { udise: p.udise, school: p.school, district: p.district, block: p.block, jobRoles: p.schoolJr || [] } : null, pendingReq = null;
+  window._pickSchool = function (s) { picked = s; $('#pWhyBox').classList.toggle('hidden', !(wasSetup && s && p.udise && s.udise !== p.udise)); };
+  if (showPick) {
+    // a pending "school not in the list" request blocks the step (answer 2-A)
+    (isOnline() ? api('mySchoolReq', {}).catch(function () { return {}; }) : Promise.resolve({})).then(function (r) {
+      var q = r && r.req; if (q && q.status === 'Pending') { pendingReq = q; return schoolReqCard(q); }
+      return loadSchools().then(function (list) { schoolPicker(list, p, q); });
+    }).catch(function () { $('#schoolPick').innerHTML = '<div class="alert err">' + L('स्कूल सूची लोड नहीं हुई – इंटरनेट जाँचें', 'Could not load school list – check internet') + '</div>'; });
   }
-  if (showPick) loadSchools().then(function (list) { schoolPicker(list, p); }).catch(function () { $('#schoolPick').innerHTML = '<div class="alert err">' + L('स्कूल सूची लोड नहीं हुई – इंटरनेट जाँचें', 'Could not load school list – check internet') + '</div>'; });
-  var picked = p.udise ? { udise: p.udise, school: p.school, district: p.district, block: p.block } : null;
-  window._pickSchool = function (s) { picked = s; };
   bindStepNav(1, function () {
     var name = $('#pName').value.trim(), mob = $('#pMob').value.trim(), vtp = $('#pVtp').value;
     if (!name) return toast(L('नाम भरें', 'Enter name')), false;
@@ -232,57 +226,100 @@ function setupProfile() {
     if (!ts || !te || te <= ts) return toast(L('सत्र की सही आरंभ व समाप्ति तिथि भरें', 'Enter valid term start and end dates')), false;
     var termWhy = $('#pTermWhy').value.trim();
     if ((ts !== dt.start || te !== dt.end) && termWhy.length < 5) return toast(L('सत्र तिथि बदलने का कारण लिखें (कम से कम 5 अक्षर)', 'Write the reason for changing term dates (5+ letters)')), false;
-    if (picked && !picked.block && !picked.blockByVt) return toast(L('अपना ब्लॉक चुनें', 'Select your block')), false;
     if (!vtp) return toast(L('VTP चुनें', 'Select VTP')), false;
+    if (pendingReq) return toast(L('आपका स्कूल अनुरोध Admin के पास है – मंज़ूरी के बाद आगे बढ़ें', 'Your school request is with the Admin – continue after approval'), 4000), false;
     if (!picked) return toast(L('अपना विद्यालय चुनें', 'Select your school')), false;
-    var changes = (p.changes || []).slice(), why = $('#pWhy') ? $('#pWhy').value.trim() : '';
-    if (pre && ((pre.vtp && vtp !== pre.vtp) || (pre.udise && picked.udise !== pre.udise))) {
-      if (why.length < 5) return toast(L('Admin वाली जानकारी बदलने का कारण लिखें (कम से कम 5 अक्षर)', 'Write the reason for changing Admin values (5+ letters)')), false;
-      if (pre.vtp && vtp !== pre.vtp && vtp !== p.vtp) changes.push({ field: 'VTP', from: pre.vtp, to: vtp, reason: why, at: Date.now() });
-      if (pre.udise && picked.udise !== pre.udise && picked.udise !== p.udise) changes.push({ field: 'UDISE', from: pre.udise, to: picked.udise, reason: why, at: Date.now() });
+    if (!picked.block && !picked.blockByVt) return toast(L('अपना ब्लॉक चुनें', 'Select your block')), false;
+    var changes = (p.changes || []).slice(), why = $('#pWhy').value.trim();
+    if (wasSetup && p.udise && picked.udise !== p.udise) {
+      if (why.length < 5) return toast(L('स्कूल बदलने का कारण लिखें (कम से कम 5 अक्षर)', 'Write the reason for changing the school (5+ letters)')), false;
+      changes.push({ field: 'UDISE', from: p.udise, to: picked.udise, reason: why, at: Date.now() });
     }
+    if (wasSetup && p.vtp && vtp !== p.vtp) changes.push({ field: 'VTP', from: p.vtp, to: vtp, reason: why || L('VT द्वारा बदला', 'changed by VT'), at: Date.now() });
     if ((ts !== (p.termStart || dt.start) || te !== (p.termEnd || dt.end)) && (ts !== dt.start || te !== dt.end)) changes.push({ field: L('सत्र तिथि', 'Term dates'), from: dt.start + ' – ' + dt.end, to: ts + ' – ' + te, reason: termWhy, at: Date.now() });
     if (!needOnline()) return false;
     var schoolChanged = picked.udise !== p.udise;
-    var np = Object.assign({}, p, { name: name, mobile: mob, vtp: vtp, vc: (pre && pre.vc) || p.vc || '', sector: (pre && pre.sector) || p.sector || '', joining: $('#pJoin').value, termStart: ts, termEnd: te, termWhy: termWhy, changes: changes, udise: picked.udise, school: picked.school, district: picked.district, block: picked.block || picked.blockByVt, blockByVt: picked.blockByVt || '', updated: Date.now() });
-    S.profile = np; S.schools = null; _presetEdit = false; // only the selected school is kept afterwards
+    var np = Object.assign({}, p, { name: name, mobile: mob, vtp: vtp, joining: $('#pJoin').value, termStart: ts, termEnd: te, termWhy: termWhy, changes: changes, udise: picked.udise, school: picked.school, district: picked.district, block: picked.block || picked.blockByVt, blockByVt: picked.blockByVt || '', schoolJr: picked.jobRoles || [], updated: Date.now() });
+    S.profile = np; S.schools = null;
     return kvSet('profile', np).then(function () { return saveMasters('profile', [np]); })
-      .then(function () { if (schoolChanged && !S.user.demo) return restoreFromServer(true, { udise: np.udise, district: np.district }); });
+      .then(function () { if (schoolChanged && !S.user.demo) return restoreFromServer(true, { udise: np.udise, district: np.district }); })
+      .then(function () { return loadSchoolInfo(true); });
+  });
+}
+/* VTP list: Admin's list "vtps" (Admin App → सूचियाँ) when it has entries, else the built-in list */
+function vtpList() { var l = (S.lists && S.lists.vtps || []).filter(function (x) { return x.active !== false; }).map(function (x) { return x.hi || x.code; }); return l.length ? l : (S.vtps || []).slice(); }
+/* other VTs' batches + approved job roles of my school (for the duplicate warning and the job-role list) */
+function loadSchoolInfo(force) {
+  if (!S.profile || !S.profile.udise || !isOnline() || S.user.demo) return Promise.resolve(S.schoolInfo || null);
+  if (S.schoolInfo && S.schoolInfo.udise === normUd(S.profile.udise) && !force) return Promise.resolve(S.schoolInfo);
+  return api('schoolInfo', { udise: S.profile.udise }, 30000).then(function (r) { if (r && r.ok) { S.schoolInfo = r; kvSet('schoolInfo', r); if (r.jobRoles && r.jobRoles.length && S.profile) { S.profile.schoolJr = r.jobRoles; kvSet('profile', S.profile); } } return S.schoolInfo || null; }).catch(function () { return S.schoolInfo || null; });
+}
+function normUd(u) { return String(u || '').replace(/\D/g, '').replace(/^0+/, ''); }
+function schoolReqCard(q) {
+  $('#schoolPick').innerHTML = '<div class="alert info"><b>⏳ ' + L('स्कूल जोड़ने का अनुरोध Admin के पास है', 'School request is with the Admin') + '</b><br>' + esc(q.school) + ' (UDISE ' + esc(q.udise) + ') · ' + esc(q.district) + '<br><span class="tiny">' + L('अनुरोध: ', 'Request: ') + esc(q.id) + ' · ' + esc(q.created || '') + '</span><br>' + L('मंज़ूरी के बाद यह स्कूल सूची में आ जाएगा, तब आगे बढ़ें।', 'After approval the school appears in the list – then continue.') + '</div><button class="btn ghost sm" id="srRe">↻ ' + L('स्थिति देखें', 'Check status') + '</button>';
+  $('#srRe').onclick = function () { S.schools = null; setupProfile(); };
+}
+function schoolRequestModal(p) {
+  if (!needOnline()) return;
+  modal('<h2>🏫 ' + L('मेरा स्कूल सूची में नहीं है', 'My school is not in the list') + '</h2><p class="small muted">' + L('Admin को अनुरोध जाएगा। मंज़ूरी के बाद स्कूल सूची में आएगा, तब तक सेटअप आगे नहीं बढ़ेगा।', 'A request goes to the Admin. After approval the school appears in the list; setup waits until then.') + '</p>' +
+    '<label>UDISE <span class="req">*</span></label><input id="srU" inputmode="numeric" maxlength="11">' +
+    '<label>' + L('स्कूल का नाम', 'School name') + ' <span class="req">*</span></label><input id="srN" maxlength="120">' +
+    '<div class="grid2"><div><label>' + L('ज़िला', 'District') + ' <span class="req">*</span></label><input id="srD" maxlength="40" value="' + esc(p.district || '') + '"></div><div><label>' + L('ब्लॉक', 'Block') + ' <span class="req">*</span></label><input id="srB" maxlength="60"></div></div>' +
+    '<label>' + L('टिप्पणी', 'Note') + '</label><input id="srR" maxlength="200" placeholder="' + L('जैसे: नया स्वीकृत स्कूल, विभाग की सूची में नहीं', 'e.g. newly approved school, not in dept list') + '">' +
+    '<div class="btns"><button class="btn ghost" id="mNo">' + L('रद्द करें', 'Cancel') + '</button><button class="btn" id="mOk">' + L('अनुरोध भेजें', 'Send request') + '</button></div>', function (b) {
+    $('#mNo', b).onclick = closeModal;
+    $('#mOk', b).onclick = function () {
+      var u = $('#srU', b).value.replace(/\D/g, ''), n = $('#srN', b).value.trim(), d = $('#srD', b).value.trim(), bl = $('#srB', b).value.trim();
+      if (u.length !== 11) return toast(L('UDISE 11 अंक का हो', 'UDISE must be 11 digits'));
+      if (n.length < 3 || !d || !bl) return toast(L('स्कूल, ज़िला और ब्लॉक भरें', 'Fill school, district and block'));
+      api('schoolReq', { udise: u, school: n, district: d, block: bl, reason: $('#srR', b).value.trim(), vtName: ($('#pName') || {}).value || S.user.name, mobile: ($('#pMob') || {}).value || '' }).then(function (r) {
+        if (!r.ok) return toast(r.error === 'pending' ? L('एक अनुरोध पहले से बाकी है', 'A request is already pending') : L('अनुरोध नहीं गया', 'Request failed'));
+        closeModal(); toast(L('अनुरोध भेजा ✓ ', 'Request sent ✓ ') + r.id, 4000); setupProfile();
+      }).catch(function (e) { toast(e.message || String(e)); });
+    };
   });
 }
 
 function defTerm() { var y = Number(academicYear().slice(0, 4)); return { start: y + '-' + (R('term_start_default') || '04-01'), end: (y + 1) + '-' + (R('term_end_default') || '02-28') }; }   // v2.0 A2-02: dates set by the state (Admin rules)
 function blocksOf(list, district) { var b = {}; list.forEach(function (s) { if (s[2] === district && s[3]) b[s[3]] = 1; }); return Object.keys(b).sort(); }
-function schoolPicker(list, p) {
+function schoolPicker(list, p, lastReq) {
   var districts = {}; list.forEach(function (s) { districts[s[2]] = 1; });
   var box = $('#schoolPick');
   box.innerHTML = '<label>' + L('UDISE कोड से खोजें (2–3 अंक लिखें)', 'Search by UDISE code (type 2–3 digits)') + '</label><input id="sUdise" inputmode="numeric" maxlength="11" placeholder="91…" autocomplete="off"><div id="sSugg"></div>' +
     '<p class="center small muted">— ' + L('या', 'or') + ' —</p>' +
     '<label>' + L('ज़िला', 'District') + '</label><select id="sDist"><option value="">— ' + L('चुनें', 'Select') + ' —</option>' + Object.keys(districts).sort().map(function (d) { return opt(d, d, p.district); }).join('') + '</select>' +
-    '<label>' + L('विद्यालय', 'School') + '</label><input id="sFilter" placeholder="' + L('नाम से छाँटें…', 'Filter by name…') + '"><select id="sSchool" size="1"><option value="">—</option></select><div id="sChosen"></div>';
+    '<label>' + L('विद्यालय', 'School') + '</label><input id="sFilter" placeholder="' + L('नाम से खोजें…', 'Search by name…') + '"><select id="sSchool" size="1"><option value="">—</option></select><div id="sChosen"></div>' +
+    (lastReq && lastReq.status === 'Rejected' ? '<div class="alert err small">' + L('पिछला स्कूल अनुरोध अस्वीकार: ', 'Last school request rejected: ') + esc(lastReq.note || '') + '</div>' : '') +
+    '<p class="small" style="margin-top:10px">' + L('सूची में स्कूल नहीं मिला?', 'School not in the list?') + ' <button class="btn ghost sm" id="sReq">' + L('Admin को अनुरोध भेजें', 'Request the Admin') + '</button></p>';
   var cur = null;
   function fillSchools() {
     var d = $('#sDist').value, f = $('#sFilter').value.trim().toUpperCase();
-    var rows = list.filter(function (s) { return s[2] === d && (!f || s[1].toUpperCase().indexOf(f) >= 0); });
+    var rows = list.filter(function (s) { return (d ? s[2] === d : f.length >= 3) && (!f || s[1].toUpperCase().indexOf(f) >= 0); }).slice(0, 400);
     $('#sSchool').innerHTML = '<option value="">— ' + L('चुनें', 'Select') + ' (' + rows.length + ') —</option>' + rows.map(function (s) { return opt(s[0], s[1] + ' (' + s[0] + ')', p.udise); }).join('');
   }
   function publish() { window._pickSchool(cur); }
   function choose(s) {
     if (!s) { cur = null; $('#sChosen').innerHTML = ''; publish(); return; }
-    cur = { udise: s[0], school: s[1], district: s[2], block: s[3], blockByVt: s[3] ? '' : (p.udise === s[0] ? p.blockByVt || '' : '') };
+    cur = { udise: s[0], school: s[1], district: s[2], block: s[3], jobRoles: s[4] || [], blockByVt: s[3] ? '' : (p.udise === s[0] ? p.blockByVt || '' : '') };
     var blocks = blocksOf(list, s[2]);
-    $('#sChosen').innerHTML = '<div class="alert ok" style="margin-top:10px"><b>' + esc(s[1]) + '</b><br>UDISE ' + esc(s[0]) + ' · ' + esc(s[2]) + (s[3] ? ' · ' + esc(s[3]) : '') + '</div>' +
-      (s[3] ? '' : '<label>' + L('ब्लॉक (सूची में नहीं है – चुनें)', 'Block (missing in list – select)') + ' <span class="req">*</span></label><select id="sBlock"><option value="">— ' + L('चुनें', 'Select') + ' —</option>' + blocks.map(function (b) { return opt(b, b, cur.blockByVt); }).join('') + '</select>');
-    var bs = $('#sBlock'); if (bs) bs.onchange = function () { cur.blockByVt = this.value; publish(); };
+    var cnt = s[5] || {}, ck = Object.keys(cnt).sort(function (a, b) { return a - b; });
+    $('#sChosen').innerHTML = '<div class="alert ok" style="margin-top:10px"><b>' + esc(s[1]) + '</b><br>UDISE ' + esc(s[0]) + ' · ' + esc(s[2]) + (s[3] ? ' · ' + esc(s[3]) : '') +
+      (ck.length ? '<div class="small" style="margin-top:4px">👩‍🎓 ' + L('विभाग की सूची में छात्र: ', 'Students in dept list: ') + ck.map(function (c) { return L('कक्षा ', 'Class ') + c + ': <b>' + cnt[c] + '</b>'; }).join(' · ') + '</div>' : '') +
+      ((s[4] || []).length ? '<div class="tiny" style="margin-top:2px">' + L('स्वीकृत जॉब रोल: ', 'Approved job roles: ') + esc((s[4] || []).map(function (c) { var j = role(c); return j ? j.name : c; }).join(', ')) + '</div>' : '') +
+      '<div class="tiny muted" style="margin-top:2px">' + L('ज़िला और ब्लॉक सूची से – बदले नहीं जा सकते।', 'District and block come from the list – cannot be changed.') + '</div></div>' +
+      (s[3] ? '' : blocks.length ? '<label>' + L('ब्लॉक (सूची में नहीं है – चुनें)', 'Block (missing in list – select)') + ' <span class="req">*</span></label><select id="sBlock"><option value="">— ' + L('चुनें', 'Select') + ' —</option>' + blocks.map(function (b) { return opt(b, b, cur.blockByVt); }).join('') + '</select>'
+        : '<label>' + L('ब्लॉक (सूची में नहीं है – लिखें)', 'Block (missing in list – type it)') + ' <span class="req">*</span></label><input id="sBlock" maxlength="60" value="' + esc(cur.blockByVt) + '">');
+    var bs = $('#sBlock'); if (bs) bs.onchange = bs.oninput = function () { cur.blockByVt = this.value.trim(); publish(); };
     publish();
   }
   $('#sDist').onchange = function () { fillSchools(); choose(null); };
+  $('#sReq').onclick = function () { schoolRequestModal(p); };
   $('#sFilter').oninput = fillSchools;
   $('#sSchool').onchange = function () { var v = this.value; choose(list.filter(function (s) { return s[0] === v; })[0]); };
   $('#sUdise').oninput = function () {
     var v = this.value.replace(/\D/g, ''), box2 = $('#sSugg');
     if (v.length < 2) { box2.innerHTML = ''; return; }
-    var hits = list.filter(function (x) { return x[0].indexOf(v) >= 0; });
+    var hits = list.filter(function (x) { return x[0].indexOf(v) >= 0 || ('0' + x[0]).indexOf(v) >= 0; });
     if (!hits.length) { box2.innerHTML = '<div class="alert err small" style="margin-top:6px">' + L('इस कोड से कोई स्कूल नहीं मिला', 'No school matches this code') + '</div>'; return; }
     box2.innerHTML = '<div class="card tight" style="margin-top:6px;max-height:260px;overflow:auto">' + (hits.length > 30 ? '<p class="tiny muted">' + hits.length + L(' स्कूल – और अंक लिखें', ' schools – type more digits') + '</p>' : '') +
       hits.slice(0, 30).map(function (x) { return '<div class="list-item" data-u="' + x[0] + '"><div class="grow"><b class="small">' + esc(x[1]) + '</b><div class="tiny muted">' + x[0] + ' · ' + esc(x[2]) + (x[3] ? ' · ' + esc(x[3]) : '') + '</div></div></div>'; }).join('') + '</div>';
@@ -294,7 +331,8 @@ function schoolPicker(list, p) {
 /* ---------- Step 2: job roles & sections ---------- */
 function setupSections() {
   var secs = mySections(), others = otherSections();
-  var sectors = {}; S.jobroles.forEach(function (j) { sectors[j.sector] = 1; });
+  var sectors = {}, sj = schoolJobroles(); activeJobroles().forEach(function (j) { if (!sj.length || sj.indexOf(j.code) >= 0) sectors[j.sector] = 1; });
+  loadSchoolInfo().catch(function () {});
   render('<div class="card">' + stepHeader(2).replace('<h1>', '<h1 style="margin-top:0">') +
     '<p class="small muted">' + L('हर जॉब रोल + कक्षा के लिए एक VE बैच जोड़ें (जैसे IT कक्षा 9)। एक ही कक्षा में एक जॉब रोल के छात्र ज़्यादा हों तो दो बैच बनाएँ – A और B। अगले चरण में विभाग की सूची से हर बैच के छात्र चुनेंगे।', 'Add one VE batch for each job role + class (e.g. IT class 9). If one class has many students of a job role, make two batches – A and B. In the next step you choose each batch\'s students from the department list.') + '</p>' +
     (secs.length ? secs.map(function (s) {
@@ -332,6 +370,14 @@ function setupSections() {
   bindStepNav(2, function () { if (!secs.length) return false; return ensureAllCurricula().then(function () { return true; }, function () { toast(L('पाठ्यक्रम डाउनलोड नहीं हुआ – इंटरनेट जाँचें', 'Curriculum download failed – check internet')); return false; }); });
 }
 
+function schoolJobroles() { var a = (S.schoolInfo && S.schoolInfo.jobRoles && S.schoolInfo.jobRoles.length ? S.schoolInfo.jobRoles : (S.profile && S.profile.schoolJr) || []); return a.filter(function (c) { return role(c); }); }
+function otherBatchOf(jr, cls) {
+  var l = (S.schoolInfo && S.schoolInfo.batches) || [];
+  var x = l.filter(function (b) { return b.jr === jr && Number(b.cls) === Number(cls); })[0];
+  if (x) return x;
+  var o = otherSections().filter(function (b) { return b.jr === jr && Number(b.cls) === Number(cls); })[0];
+  return o ? { vt: ownerOf(o), vtName: '', jrName: o.jrName, cls: o.cls, sec: o.sec } : null;
+}
 function sectionModal(s, sectors) {
   if (!needOnline()) return;
   var r = s ? role(s.jr) : null, hasData = s && (S.forms.some(function (f) { return f.secId === s.id; }));
@@ -345,9 +391,9 @@ function sectionModal(s, sectors) {
     '<label>' + L('पढ़ाई की आरंभ तिथि (सिर्फ़ अगर सत्र आरंभ से अलग हो)', 'Teaching start date (only if different from term start)') + '</label><input id="mStart" type="date" value="' + esc(s && s.start || '') + '">' +
     (hasData ? '<p class="small muted">' + L('इस बैच पर एंट्री हो चुकी है – सिर्फ़ बैच अक्षर और पीरियड बदले जा सकते हैं।', 'Entries exist – only batch letter and periods can be changed.') + '</p>' : '') +
     '<div class="btns"><button class="btn ghost" id="mNo">' + L('रद्द करें', 'Cancel') + '</button><button class="btn" id="mOk">' + L('सहेजें', 'Save') + '</button></div>', function (b) {
-    var preJr = (S.user && S.user.preset && S.user.preset.jobRoles) || [], defJr = s ? s.jr : preJr[0];   // v2.0 A2-01: Admin's job roles first
-    if (!s && defJr && role(defJr)) $('#mSector', b).value = role(defJr).sector;
-    function fillRoles() { var sec = $('#mSector', b).value; $('#mRole', b).innerHTML = '<option value="">—</option>' + activeJobroles().filter(function (j) { return j.sector === sec; }).sort(function (x, y) { return (preJr.indexOf(y.code) >= 0) - (preJr.indexOf(x.code) >= 0); }).map(function (j) { return opt(j.code, (preJr.indexOf(j.code) >= 0 ? '★ ' : '') + j.name + ' (' + j.qp + ')', defJr); }).join(''); fillCls(); }
+    // v2.0.1: only the job roles approved for this school (department list); all of the sector when the list has none
+    var schJr = schoolJobroles(), defJr = s ? s.jr : '';
+    function fillRoles() { var sec = $('#mSector', b).value; $('#mRole', b).innerHTML = '<option value="">—</option>' + activeJobroles().filter(function (j) { return j.sector === sec && (!schJr.length || schJr.indexOf(j.code) >= 0 || (s && s.jr === j.code)); }).map(function (j) { return opt(j.code, j.name + ' (' + j.qp + ')', defJr); }).join(''); fillCls(); }
     function fillCls() { var j = role($('#mRole', b).value); $('#mCls', b).innerHTML = j ? j.classes.map(function (c) { return opt(c, c, s && s.cls); }).join('') : ''; }
     $('#mSector', b).onchange = fillRoles; $('#mRole', b).onchange = fillCls; fillRoles();
     $('#mNo', b).onclick = closeModal;
@@ -357,13 +403,21 @@ function sectionModal(s, sectors) {
       if (!(ppw >= 1 && ppw <= 20) || !(mpp >= 20 && mpp <= 90)) return toast(L('पीरियड 1–20 और मिनट 20–90 के बीच भरें', 'Periods 1–20 and minutes 20–90'));
       var st = $('#mStart', b).value;
       if (st && S.profile && (st < S.profile.termStart || st > S.profile.termEnd)) return toast(L('आरंभ तिथि सत्र के भीतर हो', 'Start date must be within the term'));
-      var dup = S.sections.filter(function (x) { return x.active !== false && x.jr === jr && Number(x.cls) === cls && x.sec === sec && (!s || x.id !== s.id); })[0];
+      var dup = S.sections.filter(function (x) { return x.active !== false && x.jr === jr && Number(x.cls) === cls && x.sec === sec && (!s || x.id !== s.id) && String(x.vt || S.user.uid).toLowerCase() === S.user.uid.toLowerCase(); })[0];   // other VTs' batches → warning below
       if (dup) return toast(L('यह VE बैच पहले से जुड़ा है', 'This VE batch already exists'));
+      // v2.0.1 (suggestion B): another VT already runs this job role + class in this school → warn
+      var other = s ? null : otherBatchOf(jr, cls);
+      if (other && !b._dupOk) {
+        return confirmBox('⚠ ' + L('इस स्कूल में यह बैच पहले से है', 'This batch already exists in this school'), '<p>' + L('VT ', 'VT ') + '<b>' + esc(other.vtName || other.vt) + '</b> (' + esc(other.vt) + ') ' + L('पहले से ', 'already runs ') + '<b>' + esc(other.jrName || jr) + ' ' + L('कक्षा ', 'class ') + other.cls + '-' + esc(other.sec || '') + '</b>' + L(' चला रहे हैं।', '.') + '</p><p class="small">' + L('अगर आप उनकी जगह आए हैं तो पिछले चरण की सूची में "अपनाएँ" दबाएँ। दोनों अलग-अलग बैच पढ़ाते हैं (जैसे A और B) तभी नया जोड़ें।', 'If you replaced them, use "Adopt" in the list instead. Add a new one only if you both teach separate batches (e.g. A and B).') + '</p>', L('फिर भी जोड़ें', 'Add anyway'), 'red').then(function (ok) { if (ok) save(); else sectionModal(s, sectors); });
+      }
+      save();
+      function save() {
       var j = role(jr), rec = s || { id: S.user.uid + '-S' + uid36(), created: Date.now(), ay: academicYear() };
       Object.assign(rec, { udise: S.profile.udise, vt: rec.vt || S.user.uid, jr: jr, jrName: j.name, sector: j.sector, cls: cls, sec: sec, ppw: ppw, mpp: mpp, start: st, active: true, updated: Date.now() });
       if (!s) S.sections.push(rec);
       ensureCurriculum(jr).catch(function () {}).then(function () { return DB.put('sections', rec); }).then(function () { return saveMasters('sections', [rec]); })
         .then(function () { closeModal(); setupSections(); });
+      }
     };
   });
 }

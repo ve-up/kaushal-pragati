@@ -36,13 +36,14 @@ var TABS = {
   Competency: ['Key', 'Record ID', 'VT ID', 'UDISE', 'Section ID', 'Job Role', 'Class', 'Unit / Assessment', 'KP Student ID', 'Level (C=competent, N=not yet, A=absent)', 'Re-assessment', 'Date', 'Server Synced'],
   Verifications: ['ID', 'Visit Date', 'Time', 'By User', 'By Name', 'Role', 'Section ID', 'VT ID', 'UDISE', 'District', 'VT Present', 'Class Running', 'Head Count', 'LO Seen', 'Lab', 'Register Present (prev. day)', 'Students Asked', 'Correct', 'Partly', 'Wrong', 'Latitude', 'Longitude', 'GPS Accuracy', 'Photo', 'Remarks', 'Server Synced', 'Raw JSON'],
   // v2.0 – department student / school list and VE batch mapping (Dept.gs)
-  Dept_Students: ['KP Student ID', 'Academic Year', 'UDISE', 'School', 'District', 'Block', 'Class', 'Dept Section', 'Student Name', 'Gender', 'Date of Birth', 'Father Name', 'Mother Name', 'Social Category', 'CWSN', 'PEN', 'SRN', 'Mobile', 'In Latest List', 'Upload Version', 'Updated', 'Std Name', 'Std Gender', 'Std DOB', 'Std Father', 'Raw JSON'],
-  Dept_Schools: ['UDISE', 'School', 'District', 'Block', 'HOS Name', 'HOS Mobile', 'Funding (Samagra / PM Shri)', 'School Category', 'Management', 'VE Approval Year', 'Latitude', 'Longitude', 'Upload Version', 'Updated', 'Raw JSON'],
+  Dept_Students: ['KP Student ID', 'Academic Year', 'UDISE', 'School', 'District', 'Block', 'Class', 'Dept Section', 'Student Name', 'Gender', 'Date of Birth', 'Father Name', 'Mother Name', 'Social Category', 'CWSN', 'PEN', 'SRN', 'Mobile', 'In Latest List', 'Upload Version', 'Updated', 'Std Name', 'Std Gender', 'Std DOB', 'Std Father', 'Job Role Code', 'Raw JSON'],
+  Dept_Schools: ['UDISE', 'School', 'District', 'Block', 'HOS Name', 'HOS Mobile', 'Funding (Samagra / PM Shri)', 'School Category', 'Management', 'VE Approval Year', 'Latitude', 'Longitude', 'Upload Version', 'Updated', 'VE Job Roles', 'Raw JSON'],
   VE_Map: ['Key', 'KP Student ID', 'Academic Year', 'UDISE', 'Batch ID', 'Job Role Code', 'Job Role', 'Class', 'VT ID', 'Mapped On', 'Removed On', 'Remove Reason', 'VE Status', 'VE Status Date', 'VE Status Remark', 'Updated'],
   Map_Requests: ['ID', 'Created', 'KP Student ID', 'Student Name', 'UDISE', 'From VT', 'From Batch', 'To VT', 'To Batch', 'Reason', 'Status (Pending/Approved/Rejected/Escalated)', 'Decided By', 'Decided At', 'Note'],
   Corr_Requests: ['ID', 'Created', 'KP Student ID', 'Student Name', 'UDISE', 'VT ID', 'Field', 'Current Value', 'Correct Value', 'Reason', 'Status', 'Decided By', 'Decided At', 'Note'],
   Upload_Log: ['Version', 'Time', 'By', 'Kind', 'File', 'Rows', 'New', 'Changed', 'Missing (not in new list)', 'Note'],
   Master_History: ['Kind', 'ID', 'Place ID', 'Superseded On', 'By', 'Old JSON'],
+  School_Requests: ['ID', 'Created', 'VT ID', 'VT Name', 'Mobile', 'UDISE', 'School', 'District', 'Block', 'Reason', 'Status', 'Decided By', 'Decided On', 'Note', 'Raw JSON'],   // v2.0.1: school not in the department list
   Day_Log: ['Key', 'VT ID', 'UDISE', 'Date', 'Day Type', 'Other Work', 'Leave Type', 'Note', 'Synced', 'Raw JSON'],   // v2.0 L-07 / L-08 / L-09
   Exit_Survey: ['Key', 'VT ID', 'UDISE', 'Student ID', 'Batch', 'Job Role', 'Class', 'Academic Year', 'Date', 'Next', 'Career', 'Liked VE (1-5)', 'Useful', 'Opinion', 'Synced', 'Raw JSON'],   // v2.0 L-13   // v2.0 G-15: a corrected place keeps its ID; the old version is kept here as Superseded
   Feedback: ['ID', 'Created', 'VT ID', 'UDISE', 'District', 'VTP', 'Kind', 'Category', 'Text', 'Survey Answers', 'Photo', 'App Version', 'Device', 'Screen', 'Status', 'Reply', 'Replied By', 'Replied At', 'Server Synced', 'Raw JSON']
@@ -162,7 +163,7 @@ function doGet() { return json_({ ok: true, app: 'Kaushal Pragati API', version:
 
 /* v1.9.1: only actions that WRITE wait for the shared lock – reading (bootstrap, pull, dashboard, admin lists…) never queues.
    Sync_Log keeps writes, errors and slow calls only (it was filling up with background reads). */
-var READ_ACTIONS = { ping: 1, bootstrap: 1, pull: 1, comments: 1, inventory: 1, dashData: 1, dashPhoto: 1, dashSecDetail: 1, verPlan: 1, deptStudents: 1, myRequests: 1, adminDeptInfo: 1, adminMapReqs: 1,
+var READ_ACTIONS = { ping: 1, bootstrap: 1, pull: 1, comments: 1, inventory: 1, dashData: 1, dashPhoto: 1, dashSecDetail: 1, verPlan: 1, deptStudents: 1, myRequests: 1, schoolList: 1, schoolInfo: 1, mySchoolReq: 1, adminDeptInfo: 1, adminMapReqs: 1,
   adminMe: 1, adminTestBatches: 1, adminUsers: 1, adminGetRules: 1, adminGetLists: 1, adminLog: 1, adminLoginLog: 1, adminOverview: 1, adminHealth: 1,
   adminSessionInfo: 1, adminCurVersions: 1, adminCurRoles: 1, adminCurRole: 1, adminPreviewRules: 1, dashRefresh: 1 };   // dashRefresh has its own lock
 var LOG_SLOW_SEC = 5;
@@ -195,6 +196,10 @@ function doPost(e) {
     else if (a === 'comments' || a === 'commentReply') out = vtComments_(user, req);
     else if (a === 'inventory') out = inventory_(user, req);
     else if (a === 'deptStudents') out = deptStudents_(user, req);      // v2.0 M-03
+    else if (a === 'schoolList') out = schoolList_(user, req);          // v2.0.1: VT chooses the school from the department list
+    else if (a === 'schoolInfo') out = schoolInfo_(user, req);
+    else if (a === 'schoolReq') out = schoolReq_(user, req);
+    else if (a === 'mySchoolReq') out = mySchoolReq_(user);
     else if (a === 'mapStudents') out = mapStudents_(user, req);
     else if (a === 'veStatus') out = veStatus_(user, req);              // v2.0 M-13
     else if (a === 'transferReq') out = transferReq_(user, req);        // v2.0 M-08

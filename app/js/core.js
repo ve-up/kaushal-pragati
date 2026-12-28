@@ -100,12 +100,12 @@ function kvGet(k) { return DB.get('kv', k).then(function (r) { return r ? r.v : 
 function kvSet(k, v) { return DB.put('kv', { id: k, v: v }); }
 
 function loadState() {
-  return Promise.all([kvGet('user'), kvGet('profile'), DB.all('sections'), DB.all('students'), DB.all('equipment'), DB.all('checkins'), DB.all('forms'), DB.all('outbox'), DB.all('cur'), kvGet('lastSync'), DB.all('orgs'), DB.all('experts'), DB.all('labs'), kvGet('rules'), kvGet('jobroles'), kvGet('comments'), kvGet('days'), kvGet('deptSchool')])
+  return Promise.all([kvGet('user'), kvGet('profile'), DB.all('sections'), DB.all('students'), DB.all('equipment'), DB.all('checkins'), DB.all('forms'), DB.all('outbox'), DB.all('cur'), kvGet('lastSync'), DB.all('orgs'), DB.all('experts'), DB.all('labs'), kvGet('rules'), kvGet('jobroles'), kvGet('comments'), kvGet('days'), kvGet('deptSchool'), kvGet('schoolInfo')])
     .then(function (r) {
       S.orgs = r[10]; S.experts = r[11]; S.labs = r[12];
       if (r[13]) { RULES = Object.assign({}, RULE_DEFAULTS, r[13].rules); S.lists = r[13].lists; S.rulesVer = r[13].ver; applyRules(); }
       if (r[14]) { S.serverJobroles = r[14].list; S.curVer = r[14].ver; }
-      S.comments = r[15] || []; S.days = r[16] || {}; S.deptSchool = r[17] || null;
+      S.comments = r[15] || []; S.days = r[16] || {}; S.deptSchool = r[17] || null; S.schoolInfo = r[18] || null;
       S.user = r[0]; S.profile = r[1]; S.sections = r[2]; S.students = r[3]; S.equipment = r[4]; S.checkins = r[5]; S.forms = r[6];
       S.outbox = r[7].sort(function (a, b) { return a.seq - b.seq; }); S.cur = {}; r[8].forEach(function (c) { S.cur[c.id] = c; }); S.lastSync = r[9];
       return openStudents(r[3]).then(function (list) { S.students = list; S._locked = list.some(function (x) { return x._locked; }); });   // v1.8: encrypted on the phone
@@ -114,10 +114,21 @@ function loadState() {
 
 function getJSON(url) { return fetch(url, { cache: 'no-cache' }).then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); }); }
 function loadStatic() {
-  return Promise.all([S.serverJobroles ? S.serverJobroles : getJSON('data/jobroles.json'), getJSON('data/vtps.json')]).then(function (r) { S.jobroles = r[0]; S.vtps = r[1]; });
+  return Promise.all([S.serverJobroles && S.serverJobroles.length ? S.serverJobroles : getJSON('data/jobroles.json'), getJSON('data/vtps.json')]).then(function (r) { S.jobroles = r[0]; S.vtps = r[1]; });
 }
 function activeJobroles() { return S.jobroles.filter(function (j) { return j.active !== false; }); }
-function loadSchools() { if (S.schools) return Promise.resolve(S.schools); return getJSON('data/schools.json').then(function (s) { S.schools = s; return s; }); }
+/* v2.0.1: schools come from the department list on the server (cached on the phone by list version) */
+function loadSchools() {
+  if (S.schools) return Promise.resolve(S.schools);
+  return kvGet('deptSchools').then(function (c) {
+    if (!isOnline() || (S.user && S.user.demo)) { if (c && c.list) return (S.schools = c.list); return getJSON('data/schools.json').then(function (s) { return (S.schools = s); }); }
+    return api('schoolList', { ver: c && c.ver || '' }, 60000).then(function (r) {
+      if (!r || !r.ok) throw new Error('schoolList');
+      if (r.same && c && c.list) return (S.schools = c.list);
+      kvSet('deptSchools', { ver: r.ver, list: r.schools }); return (S.schools = r.schools);
+    }).catch(function (e) { if (c && c.list) return (S.schools = c.list); throw e; });
+  });
+}
 /* ownership: data belongs to the school; each section has a current VT */
 function ownerOf(x) { return x ? (x.vt || String(x.id || '').split('-')[0]) : ''; }
 function isMine(x) { return S.user && ownerOf(x).toLowerCase() === S.user.uid.toLowerCase(); }
@@ -166,7 +177,7 @@ function bootstrap(opt) {
     if (!r || !r.ok) return;
     var p = [];
     if (r.rules) { RULES = Object.assign({}, RULE_DEFAULTS, r.rules); S.lists = r.lists; S.rulesVer = r.rulesVer; applyRules(); p.push(kvSet('rules', { rules: r.rules, lists: r.lists, ver: r.rulesVer })); }
-    if (r.jobroles) {
+    if (r.jobroles && r.jobroles.length) {   // v2.0.1: an empty server curriculum never wipes the built-in list
       S.jobroles = r.jobroles; S.serverJobroles = r.jobroles; S.curVer = r.curVer; p.push(kvSet('jobroles', { list: r.jobroles, ver: r.curVer }));
       Object.keys(r.cur || {}).forEach(function (code) { var c = r.cur[code]; c.id = code; c.ver = r.curVer; S.cur[code] = c; p.push(DB.put('cur', c)); });
     }

@@ -75,9 +75,10 @@ var LIST_DEFAULTS = {
   nonteach: [['ptm', 'अभिभावक बैठक (PTM)', 'Parent-teacher meeting'], ['homevisit', 'सामुदायिक / गृह-भेंट', 'Community / home visit'], ['instvisit', 'शैक्षणिक संस्थान भेंट', 'Visit to an educational institute'], ['hopcoord', 'HoP / उद्योग समन्वय', 'HoP / industry coordination'], ['event', 'कार्यक्रम / मेला', 'Event / fair'], ['admin', 'स्कूल का प्रशासनिक काम', 'School admin work'], ['training', 'VT प्रशिक्षण', 'VT training']],
   leave_types: [['casual', 'आकस्मिक अवकाश (CL)', 'Casual leave'], ['medical', 'चिकित्सा अवकाश', 'Medical leave'], ['earned', 'अर्जित अवकाश', 'Earned leave'], ['maternity', 'मातृत्व / पितृत्व', 'Maternity / paternity'], ['unpaid', 'बिना वेतन', 'Unpaid leave'], ['duty', 'ऑन-ड्यूटी (प्रशिक्षण/बैठक)', 'On duty (training/meeting)']],
   holidays: [],
+  vtps: [],
   help_videos: []
 };
-var LIST_NAMES = { holidays: 'राज्य अवकाश कैलेंडर (कोड = तारीख YYYY-MM-DD)', transport: 'आने-जाने के साधन (विज़िट/HoP)', nonteach: 'गैर-शिक्षण काम (दिन का प्रकार)', leave_types: 'VT अवकाश के प्रकार', not_held_reasons: 'सत्र न होने के कारण', lab_reasons: 'VE लैब न होने के कारण', org_types: 'संस्था के प्रकार', leave_reasons: 'छात्र के स्कूल छोड़ने के कारण', help_videos: 'मदद वीडियो (हिंदी नाम = शीर्षक, English = लिंक; सक्रिय वाले ही दिखते हैं)' };
+var LIST_NAMES = { vtps: 'VTP (प्रशिक्षण प्रदाता) – VT सेटअप की ड्रॉप-डाउन', holidays: 'राज्य अवकाश कैलेंडर (कोड = तारीख YYYY-MM-DD)', transport: 'आने-जाने के साधन (विज़िट/HoP)', nonteach: 'गैर-शिक्षण काम (दिन का प्रकार)', leave_types: 'VT अवकाश के प्रकार', not_held_reasons: 'सत्र न होने के कारण', lab_reasons: 'VE लैब न होने के कारण', org_types: 'संस्था के प्रकार', leave_reasons: 'छात्र के स्कूल छोड़ने के कारण', help_videos: 'मदद वीडियो (हिंदी नाम = शीर्षक, English = लिंक; सक्रिय वाले ही दिखते हैं)' };
 var ADMIN_TABS = {
   Admin_Users: ['UserID', 'Name', 'Mobile', 'Email', 'Role', 'Scope', 'Password (plain – auto cleared)', 'PassHash', 'Active (Yes/No)', 'Tokens', 'Last Login', 'Created', 'Failed Logins', 'Locked Until', 'Must Change PW'],
   Rules: ['Key', 'Value', 'Type', 'Min', 'Max', 'Group', 'Label', 'Description', 'Default', 'Updated', 'Updated By'],
