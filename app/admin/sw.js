@@ -1,6 +1,6 @@
 /* Kaushal Pragati v1.9.1 – admin app: keeps its own files on the device so it opens fast.
    Data (API calls to Apps Script) is never stored here. New versions come through the "update" pop-up (kpupdate.js). */
-var V = 'kpa-v2.0.0';
+var V = 'kpa-v2.0.1';
 self.addEventListener('install', function (e) { self.skipWaiting(); });
 self.addEventListener('activate', function (e) { e.waitUntil(caches.keys().then(function (k) { return Promise.all(k.filter(function (x) { return x !== V && x.indexOf('kpa-') === 0; }).map(function (x) { return caches.delete(x); })); }).then(function () { return self.clients.claim(); })); });
 self.addEventListener('fetch', function (e) {

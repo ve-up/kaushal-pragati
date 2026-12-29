@@ -1,7 +1,7 @@
 {
-  "version": "2.0.0",
-  "code": 20000,
+  "version": "2.0.1",
+  "code": 20001,
   "min": "2.0.0",
   "apk": "https://github.com/ve-up/kaushal-pragati/releases/latest/download/KaushalPragati.apk",
-  "notes": "नया Android ऐप – विभाग की छात्र-सूची, प्रगति टैब, Hands on Practice, नया डैशबोर्ड।"
+  "notes": "सुधार: LO अब अपने-आप \"पूरा\" होता है (बटन नहीं), छात्र और उपकरण की सिमटी सूची, \"अगले साल भी जुड़ेगी?\" अब संस्था/वक्ता मास्टर में।"
 }

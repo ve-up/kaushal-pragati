@@ -292,8 +292,8 @@ function buildSnapshotNow_(by, rules) {
   O.alumni = alumni.map(function (k) { var r = stuSec[k]; return [r.secId, k, r.leftOn || '', r.tracerConsent ? 1 : 0, r.passYear || '']; });
   // ---------- v1.9 C4: partnership details + "join again" answers ----------
   c_read_('Organisations').forEach(function (o) { var r = o._raw; O.orgx[r.id] = [r.mou || '', r.mouDate || '', r.seats === undefined ? '' : r.seats, s_fileId_(r.mouPhoto)]; });
-  var again = {}; allAct.forEach(function (a) { if (a.status !== 'void' && a.orgId && a.orgAgain) { var g = again[a.orgId] = again[a.orgId] || { yes: 0, maybe: 0, no: 0 }; g[a.orgAgain]++; } });
-  Object.keys(again).forEach(function (k) { (O.orgx[k] = O.orgx[k] || ['', '', '', '']).push(again[k]); });
+  // v2.0.1: "join again next year" = one answer per school, kept in the organisation master
+  c_read_('Organisations').forEach(function (o) { var g = s_again_(o._raw.again); if (g) (O.orgx[o._raw.id] = O.orgx[o._raw.id] || ['', '', '', '']).push(g); });
   // ---------- v1.9 B1: field verification – compared with the VT's own entries of that day ----------
   var sesBy = {}; allSes.forEach(function (f) { if (f.status !== 'void') sesBy[f.secId + '|' + f.date] = f; });
   var chkBy = {}; chk.forEach(function (c) { chkBy[c._vt + '|' + c.date] = c; });
@@ -349,7 +349,7 @@ function buildSnapshotNow_(by, rules) {
   c_read_('Equipment').forEach(function (e) { var r = e._raw; O.equip.push([String(r.udise), r.jr, r.item, r.status || '', r.custom ? 1 : 0]); });
   // industry
   c_read_('Organisations').forEach(function (o) { var r = o._raw; O.orgs.push([r.id, r.district || '', r.block || '', r.name || '', r.otype || '', (r.sectors || []).join(', '), (r.offers || []).join(', '), r.createdBy || '']); });
-  c_read_('Experts').forEach(function (x) { var r = x._raw; O.experts.push([r.id, r.district || '', r.name || '', r.designation || '', r.shop ? 'Independent' : 'Org', r.orgName || r.shop || '', r.expertise || '', r.indDistrict || r.district || '', r.createdBy || '']); });
+  c_read_('Experts').forEach(function (x) { var r = x._raw; O.experts.push([r.id, r.district || '', r.name || '', r.designation || '', r.shop ? 'Independent' : 'Org', r.orgName || r.shop || '', r.expertise || '', r.indDistrict || r.district || '', r.createdBy || '', s_again_(r.again) || '']); });
 
   try { if (typeof snapV2_ === 'function') snapV2_(O, { stuU: stuU, prof: prof, T: T }); } catch (e) { O.v2err = String(e && e.message || e); }   // v2.0 P4
   if (by === 'preview') return O;
@@ -541,6 +541,8 @@ function vtComments_(u, req) {
   return { ok: true, comments: readComments_().filter(function (c) { return c.vt === u.uid; }).map(function (c) { return { id: c.id, at: c.at, byName: c.byName, byRole: c.byRole, type: c.type, label: c.label, secId: c.secId, text: c.text, status: c.status, reply: c.reply, replyAt: c.replyAt, assignee: c.assignee, due: c.due }; }).concat(fbr).concat(vfr) };
 }
 
+/* v2.0.1: { udise: yes/maybe/no } -> counts */
+function s_again_(a) { if (!a || typeof a !== 'object') return null; var g = { yes: 0, maybe: 0, no: 0 }, n = 0; Object.keys(a).forEach(function (k) { if (g[a[k]] !== undefined) { g[a[k]]++; n++; } }); return n ? g : null; }
 /* ===== KP LO ENGINE v2 =====
  * One calculation for LO / unit / section progress, used word-for-word by the VT app (app/js/engine.js)
  * and by the server (copied into gas/Snapshot.gs between the ENGINE markers). Do not edit only one copy.
@@ -583,6 +585,23 @@ function kpSessionTotals(f) {
   if (f.held && (!f.los || !f.los.length)) o.th += Number(f.hours) || 0;
   return o;
 }
+/* v2.0.1: what is still missing before an LO counts as complete (empty = complete).
+ * h = total hours below verify_hours_pct of planned (or below 100% when the curriculum has no topic list)
+ * x = practical hours below verify_practical_pct · p = no practical session with photo
+ * t / q = theory topics / practical activities ticked below complete_tick_pct (default 100%) */
+function kpLoMissing(x, R) {
+  var lo = x.lo, pl = x.plan, P = pl.ph, nt = (lo.tt || []).length, np = (lo.pa || []).length, tT = 0, tP = 0, w = [];
+  var tick = (R.complete_tick_pct === undefined ? 100 : R.complete_tick_pct) / 100, vh = (R.verify_hours_pct === undefined ? 50 : R.verify_hours_pct) / 100, vp = (R.verify_practical_pct === undefined ? 50 : R.verify_practical_pct) / 100;
+  Object.keys(x.ticks).forEach(function (k) { var t = k.split('|')[1]; if (t === 't') tT++; else if (t === 'p') tP++; });
+  x.tickT = nt ? Math.min(1, tT / nt) : 1; x.tickP = np ? Math.min(1, tP / np) : 1;
+  if (!x.n) return ['h'];
+  if (x.A < (nt || np ? vh : 1) * P - 0.001) w.push('h');
+  if (pl.needPr && x.prA < vp * pl.pr - 0.001) w.push('x');
+  if (pl.needPr && R.verify_photo_required && !x.prac) w.push('p');
+  if (nt && x.tickT < tick - 0.0001) w.push('t');
+  if (np && x.tickP < tick - 0.0001) w.push('q');
+  return w;
+}
 /* LO table of one section.
  * los: active LOs of the class; sessions: non-void sessions sorted by date (+created);
  * rosterOn(date) -> students on roll that day (optional, for exposure) */
@@ -606,34 +625,24 @@ function kpLoEngine(los, sessions, R, rosterOn) {
       (f.ticks || []).forEach(function (t) { if (t.indexOf(id + '|') === 0) x.ticks[t] = 1; });
       if (s.pr > 0 && f.photo) x.prac = true;
       x.theoryStreak = s.pr > 0 ? 0 : x.theoryStreak + 1;
-      var st = f.loStatus && f.loStatus[id]; if (st) x.last = st;      // the latest status wins (an LO can be re-opened)
       if (rosterOn) { roster = roster || rosterOn(f.date); roster.forEach(function (stu) { if (!ab[stu.id]) x.present[stu.id] = 1; }); }
+      if (!x.doneDate && !kpLoMissing(x, R).length) x.doneDate = f.date;   // v2.0.1: complete on the day every condition is met
     });
   });
-  var vh = R.verify_hours_pct / 100, vt = R.verify_tick_pct / 100, vp = (R.verify_practical_pct === undefined ? 50 : R.verify_practical_pct) / 100;
   order.forEach(function (id) {
-    var x = m[id], lo = x.lo, pl = x.plan, P = pl.ph, nt = (lo.tt || []).length, np = (lo.pa || []).length, tT = 0, tP = 0;
-    Object.keys(x.ticks).forEach(function (k) { var t = k.split('|')[1]; if (t === 't') tT++; else if (t === 'p') tP++; });
-    x.tickT = nt ? Math.min(1, tT / nt) : 1; x.tickP = np ? Math.min(1, tP / np) : 1; x.noItems = !nt && !np;
-    x.claimed = x.last === 'Completed';
-    var w = [];
-    if (x.claimed) {
-      if (x.A < vh * P) w.push('h');
-      if (pl.needPr && x.prA < vp * pl.pr) w.push('x');
-      if (pl.needPr && R.verify_photo_required && !x.prac) w.push('p');
-      if (x.tickT < vt) w.push('t');
-      if (x.tickP < vt) w.push('q');
-    }
-    x.why = w.join(''); x.verified = x.claimed && !w.length;
-    x.st = x.verified ? 'v' : x.claimed ? 'c' : !x.n ? 'n' : x.last === 'Continuing' ? 'g' : 's';
+    var x = m[id], pl = x.plan, P = pl.ph, miss = kpLoMissing(x, R);
+    x.noItems = !(x.lo.tt || []).length && !(x.lo.pa || []).length;
+    x.verified = x.claimed = !!x.doneDate;                              // v2.0.1: no button – completion is calculated
+    x.why = x.verified || !x.n ? '' : miss.join('');                    // what is still pending
+    x.st = x.verified ? 'v' : !x.n ? 'n' : x.n > 1 ? 'g' : 's';
     x.credit = x.verified ? P : Math.min(x.A, R.credit_cap_pct / 100 * P);
     x.pct = P ? Math.round(x.credit / P * 100) : 0;
     x.useful = Math.min(x.A, P); x.extra = Math.max(0, x.A - P);
     x.thU = Math.min(x.thA, pl.th); x.prU = Math.min(x.prA, pl.pr);
     x.thPct = pl.th > 0.05 ? Math.round(x.thU / pl.th * 100) : null; x.prPct = pl.pr > 0.05 ? Math.round(x.prU / pl.pr * 100) : null;
     x.ratio = P ? x.A / P : 0;
-    x.rush = x.claimed && x.ratio < R.rush_pct / 100; x.drag = x.ratio > R.drag_pct / 100;
-    x.full = !x.claimed && x.n > 0 && x.A >= P;                         // planned hours done but not marked complete
+    x.rush = false; x.drag = x.ratio > R.drag_pct / 100;
+    x.full = !x.verified && x.n > 0 && x.A >= P;                        // planned hours done, topics / conditions still pending
   });
   return { map: m, order: order, other: other };
 }

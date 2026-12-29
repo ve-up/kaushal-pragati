@@ -1,6 +1,6 @@
 {
   "name": "kaushal-pragati-mobile",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "private": true,
   "description": "Kaushal Pragati VT app – Android (Capacitor) shell. Web code lives in ../app",
   "scripts": {

@@ -33,11 +33,11 @@ function ruleObj() { var o = {}; Object.keys(RULE_DEFAULTS).forEach(function (k)
 var ST_NAME = { v: 'verified', c: 'claimed', g: 'going', s: 'started', n: 'not' };
 function whyLabels(w) {
   return (w || '').split('').map(function (c) {
-    return { h: L('कुल घंटे निर्धारित के ' + R('verify_hours_pct') + '% से कम', 'Total hours below ' + R('verify_hours_pct') + '% of planned'),
-      x: L('प्रैक्टिकल घंटे निर्धारित प्रैक्टिकल के ' + R('verify_practical_pct') + '% से कम', 'Practical hours below ' + R('verify_practical_pct') + '% of planned practical'),
-      p: L('फ़ोटो सहित प्रायोगिक सत्र नहीं', 'No practical session with photo'),
-      t: L('थ्योरी टॉपिक ' + R('verify_tick_pct') + '% से कम टिक', 'Theory topics ticked below ' + R('verify_tick_pct') + '%'),
-      q: L('प्रायोगिक गतिविधियाँ ' + R('verify_tick_pct') + '% से कम टिक', 'Practical activities ticked below ' + R('verify_tick_pct') + '%') }[c];
+    return { h: L('घंटे बाकी (कम से कम ' + R('verify_hours_pct') + '% चाहिए)', 'hours pending (need ' + R('verify_hours_pct') + '%)'),
+      x: L('प्रैक्टिकल घंटे बाकी (' + R('verify_practical_pct') + '% चाहिए)', 'practical hours pending (need ' + R('verify_practical_pct') + '%)'),
+      p: L('फ़ोटो सहित प्रायोगिक सत्र बाकी', 'practical session with photo pending'),
+      t: L('थ्योरी टॉपिक टिक बाकी', 'theory topics still to tick'),
+      q: L('प्रायोगिक गतिविधियाँ टिक बाकी', 'practical activities still to tick') }[c];
   });
 }
 /* LO-level status for one section. extra = an unsaved session to include (for warnings) */
@@ -52,7 +52,7 @@ function loTable(sec, exceptId, extra) {
 }
 
 function stateLabel(st) {
-  return { verified: L('पूर्ण – सत्यापित', 'Completed – verified'), claimed: L('पूर्ण – असत्यापित', 'Completed – unverified'), going: L('जारी', 'Going'), started: L('शुरू हुआ', 'Started'), not: L('शुरू नहीं', 'Not started') }[st];
+  return { verified: L('पूरा', 'Complete'), claimed: L('पूरा', 'Complete'), going: L('जारी', 'Going'), started: L('शुरू हुआ', 'Started'), not: L('शुरू नहीं', 'Not started') }[st];
 }
 
 function sectionStats(sec) {

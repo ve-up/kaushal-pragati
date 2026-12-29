@@ -112,7 +112,7 @@ function tabRules() {
       $('#prev').innerHTML = '<div class="card"><p class="muted">गणना हो रही है…</p></div>';
       api('adminPreviewRules', { values: edits }).then(function (p) {
         if (!p.ok) return fail(p);
-        var rows = [['पूर्ण – सत्यापित LO', 'loVerified'], ['पूर्ण – असत्यापित LO', 'loClaimed'], ['जारी LO', 'loGoing'], ['शुरू हुए LO', 'loStarted'], ['शुरू नहीं LO', 'loNot'], ['🟢 समय पर सेक्शन', 'ok'], ['🟡 थोड़ा पीछे', 'slow'], ['🔴 बहुत पीछे', 'behind'], ['उपचारात्मक छात्र', 'remedial'], ['कुल कवरेज %', 'coverage'], ['कुल Pace %', 'pace']];
+        var rows = [['पूरे LO', 'loVerified'], ['जारी LO', 'loGoing'], ['शुरू हुए LO', 'loStarted'], ['शुरू नहीं LO', 'loNot'], ['🟢 समय पर सेक्शन', 'ok'], ['🟡 थोड़ा पीछे', 'slow'], ['🔴 बहुत पीछे', 'behind'], ['उपचारात्मक छात्र', 'remedial'], ['कुल कवरेज %', 'coverage'], ['कुल Pace %', 'pace']];
         var moved = Object.keys(p.after.bySec).filter(function (k) { return p.after.bySec[k] !== p.before.bySec[k]; }).length;
         $('#prev').innerHTML = '<div class="card"><h2>असर (पूरे डेटा पर – ' + p.after.sections + ' सेक्शन)</h2><table class="tbl"><tr><th>आँकड़ा</th><th>अभी</th><th>बदलाव के बाद</th><th>अंतर</th></tr>' +
           rows.map(function (x) { var b = p.before[x[1]], a = p.after[x[1]], d = (a === null || b === null) ? '' : Math.round((a - b) * 10) / 10; return '<tr><td>' + x[0] + '</td><td>' + (b === null ? '—' : b) + '</td><td><b>' + (a === null ? '—' : a) + '</b></td><td class="' + (d > 0 ? 'diff-up' : d < 0 ? 'diff-down' : '') + '">' + (d === '' || d === 0 ? '' : (d > 0 ? '+' : '') + d) + '</td></tr>'; }).join('') +

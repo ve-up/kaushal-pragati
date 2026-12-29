@@ -68,7 +68,7 @@ function buildSettings_() {
   sh.getRange(2, 2, 2, 1).setBackground('#FFF8E1'); sh.getRange(4, 2, 4, 1).setBackground('#EEEEEE');
 }
 /* thresholds: raw sheet tab "Rules" (set in the Admin app); defaults if missing */
-var DR = { verify_hours_pct: 50, verify_tick_pct: 60, verify_photo_required: true, credit_cap_pct: 80, pace_green: 90, pace_amber: 70, fast_pct: 130, remedial_exposure_pct: 65, remedial_consecutive: 3, field_visit_default: 3, term_start_default: '04-01', term_end_default: '02-28' };
+var DR = { verify_hours_pct: 50, complete_tick_pct: 100, verify_photo_required: true, credit_cap_pct: 80, pace_green: 90, pace_amber: 70, fast_pct: 130, remedial_exposure_pct: 65, remedial_consecutive: 3, field_visit_default: 3, term_start_default: '04-01', term_end_default: '02-28' };
 function sheetId_(ref) { ref = String(ref || '').trim(); var m = ref.match(/\/d\/([\w-]+)/); return m ? m[1] : ref; }
 function setting_(i) { return sheet_(DASH.T.set).getRange(i + 1, 2).getValue(); }
 function setStatus_(msg) { var sh = sheet_(DASH.T.set); sh.getRange(8, 2).setValue(Utilities.formatDate(new Date(), DASH.TZ, 'dd-MM-yyyy HH:mm')); sh.getRange(9, 2).setValue(msg); }

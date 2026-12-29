@@ -14,7 +14,7 @@ PAGE_FN.summary = function (c) {
     kpi((g.pace === null ? '—' : g.pace + '%'), L('Pace (उपयोगी घंटे बनाम अपेक्षित)', 'Pace (useful hours vs expected)'), r1(g.hours) + ' / ' + r1(g.expected) + ' h · ' + statusPill(g.status) + '<br>' + L('कुल शिक्षण ', 'Total teaching ') + r1(g.total) + ' h' + (g.rev ? ' (' + L('पुनरावृत्ति ', 'revision ') + r1(g.rev) + ')' : ''), g.status === 'ok' ? 'teal' : g.status === 'behind' ? 'red' : 'gold', 'pace') +
     kpi(pct(g.thA, g.thP) + '%', L('थ्योरी घंटे पूर्ण', 'Theory hours done'), r1(g.thA) + ' / ' + r1(g.thP) + ' h', '', 'thpr', pct(g.thA, g.thP)) +
     kpi(pct(g.prA, g.prP) + '%', L('प्रैक्टिकल घंटे पूर्ण', 'Practical hours done'), r1(g.prA) + ' / ' + r1(g.prP) + ' h', '', 'thpr', pct(g.prA, g.prP)) +
-    kpi(g.v + ' / ' + g.loTotal, L('सत्यापित-पूर्ण LO', 'Verified LOs'), L('असत्यापित ', 'Unverified ') + g.c + ' · ' + L('जारी ', 'Going ') + g.g + ' · ' + L('शुरू हुआ ', 'Started ') + g.s + ' · ' + L('शुरू नहीं ', 'Not started ') + g.nn, 'teal', 'lostatus', pct(g.v, g.loTotal)) +
+    kpi(g.v + ' / ' + g.loTotal, L('पूरे LO', 'Complete LOs'), L('जारी ', 'Going ') + g.g + ' · ' + L('शुरू हुआ ', 'Started ') + g.s + ' · ' + L('शुरू नहीं ', 'Not started ') + g.nn, 'teal', 'lostatus', pct(g.v, g.loTotal)) +
     kpi(pct(g.actDone, g.actTotal) + '%', L('गतिविधियाँ पूर्ण', 'Activities done'), g.actDone + ' / ' + g.actTotal, 'gold', 'activities', pct(g.actDone, g.actTotal)) +
     kpi(g.remedial, L('उपचारात्मक छात्र', 'Remedial students'), pct(g.remedial, g.students) + '% ' + L('छात्र', 'of students'), 'red', 'remedial') +
     kpi(g.schedP ? pct(g.heldP, g.schedP) + '%' : '—', L('सत्र आयोजन दर', 'Classes held rate'), g.schedP ? g.heldP + ' / ' + g.schedP + L(' पीरियड · छूटी एंट्री ', ' periods · missing entries ') + g.missN : L('टाइम-टेबल अभी नहीं भरा', 'No timetable yet') + ' (' + g.ttN + '/' + S.length + ')', g.missN ? 'red' : 'teal', 'tt', g.schedP ? pct(g.heldP, g.schedP) : undefined) +
@@ -72,12 +72,11 @@ function bindDetailButtons(root) {
 function loTable(host, S) {
   var f = A.sub.loF || { st: '', ver: '', part: '' }, set = secSet(S);
   host.innerHTML = '<div class="card"><div class="card-h"><h2>' + L('LO स्थिति (सभी चुने गए सेक्शन)', 'LO status (selected sections)') + '</h2><button class="info" data-info="lostatus">i</button></div>' +
-    '<div class="tools" style="margin-bottom:8px"><select id="lfS">' + opt('', L('सभी स्थिति', 'All statuses'), f.st) + opt('n', LL(LV.n), f.st) + opt('s', LL(LV.s), f.st) + opt('g', LL(LV.g), f.st) + opt('done', L('पूर्ण (दोनों)', 'Completed (both)'), f.st) + '</select>' +
-    '<select id="lfV">' + opt('', L('सत्यापित + असत्यापित', 'Verified + unverified'), f.ver) + opt('v', L('सिर्फ़ सत्यापित', 'Verified only'), f.ver) + opt('u', L('सिर्फ़ असत्यापित', 'Unverified only'), f.ver) + '</select>' +
+    '<div class="tools" style="margin-bottom:8px"><select id="lfS">' + opt('', L('सभी स्थिति', 'All statuses'), f.st) + opt('n', LL(LV.n), f.st) + opt('s', LL(LV.s), f.st) + opt('g', LL(LV.g), f.st) + opt('done', LL(LV.v), f.st) + '</select>' +
     '<select id="lfP">' + opt('', 'Part A + B', f.part) + opt('A', 'Part A', f.part) + opt('B', 'Part B', f.part) + '</select></div><div id="loAll"></div></div>';
   bindInfo(host);
   function redraw() { A.sub.loF = f; loTable(host, S); }
-  $('#lfS').onchange = function () { f.st = this.value; redraw(); }; $('#lfV').onchange = function () { f.ver = this.value; redraw(); }; $('#lfP').onchange = function () { f.part = this.value; redraw(); };
+  $('#lfS').onchange = function () { f.st = this.value; redraw(); }; $('#lfP').onchange = function () { f.part = this.value; redraw(); };
   var rows = A.data.lo.filter(function (r) {
     if (!set[r[0]]) return false; var l = A.data.los[r[1]]; if (!l) return false;
     if (f.part && l[0] !== f.part) return false;
@@ -94,8 +93,7 @@ function loTable(host, S) {
     { l: L('प्रैक्टिकल घंटे', 'Practical h'), num: 1, v: function (r) { return r[12]; }, h: function (r) { return (r[12] || 0) + '/' + A.data.los[r[1]][8]; } }, { l: L('प्रैक्टिकल %', 'Practical %'), num: 1, v: function (r) { return r[14]; } },
     { l: L('पुनरावृत्ति घंटे', 'Revision h'), num: 1, v: function (r) { return r[15] || 0; } },
     { l: L('टॉपिक टिक %', 'Topic tick %'), num: 1, v: function (r) { return r[6]; } }, { l: L('गतिविधि टिक %', 'Activity tick %'), num: 1, v: function (r) { return r[16]; } }, { l: L('स्थिति', 'Status'), v: function (r) { return LL(LV[r[4]]); }, h: function (r) { return lvPill(r[4]); } },
-    { l: L('सत्यापन', 'Verification'), v: function (r) { return r[4] === 'v' ? L('सत्यापित', 'Verified') : r[4] === 'c' ? L('असत्यापित', 'Unverified') : ''; } },
-    { l: L('असत्यापित कारण', 'Why unverified'), v: function (r) { return whyText(r[7]); } }, { l: L('पहला / अंतिम सत्र', 'First / last'), v: function (r) { return r[8] ? fmtD(r[8]) + ' → ' + fmtD(r[9]) : ''; } }
+    { l: L('पूरा होने में बाकी', 'Pending for completion'), v: function (r) { return whyText(r[7]); } }, { l: L('पहला / अंतिम सत्र', 'First / last'), v: function (r) { return r[8] ? fmtD(r[8]) + ' → ' + fmtD(r[9]) : ''; } }
   ], rows, { sort: 0, dir: 1 });
 }
 function unitTable(host, S) {
@@ -261,7 +259,7 @@ PAGE_FN.trend = function (c) {
 
 /* ======================= 6. Data quality ======================= */
 var QT = { dup: ['दोहरी एंट्री|Duplicate', COL.red], late: ['देर से एंट्री|Late entry', COL.gold], nophoto: ['प्रायोगिक बिना फ़ोटो|Practical w/o photo', COL.purple], rush: ['जल्दी पूर्ण LO|Rushed LO', COL.red], drag: ['लंबा खिंचा LO|Dragging LO', COL.slow],
-  gps: ['GPS कमज़ोर|Weak GPS', COL.powder], nogps: ['बिना लोकेशन check-in|Check-in without location', COL.red], miss: ['छूटी एंट्री (टाइम-टेबल)|Missing entry (timetable)', COL.red], ttdiff: ['टाइम-टेबल से अलग पीरियड|Periods differ from timetable', COL.gold], full: ['घंटे पूरे, स्थिति बाकी|Hours done, not marked complete', COL.gold], nosec: ['सेक्शन सर्वर पर नहीं|Section missing on server', COL.purple], nolab: ['बिना लैब प्रायोगिक|Practical w/o lab', COL.primary], appdiff: ['ऐप बनाम सर्वर अंतर|App vs server diff', COL.teal], void: ['Void एंट्री|Void entry', COL.grey],
+  gps: ['GPS कमज़ोर|Weak GPS', COL.powder], nogps: ['बिना लोकेशन check-in|Check-in without location', COL.red], miss: ['छूटी एंट्री (टाइम-टेबल)|Missing entry (timetable)', COL.red], ttdiff: ['टाइम-टेबल से अलग पीरियड|Periods differ from timetable', COL.gold], full: ['घंटे पूरे, LO अधूरा|Hours done, LO not complete', COL.gold], nosec: ['सेक्शन सर्वर पर नहीं|Section missing on server', COL.purple], nolab: ['बिना लैब प्रायोगिक|Practical w/o lab', COL.primary], appdiff: ['ऐप बनाम सर्वर अंतर|App vs server diff', COL.teal], void: ['Void एंट्री|Void entry', COL.grey],
   dupphoto: ['दोहराई फ़ोटो|Re-used photo', COL.red], bulkback: ['एक दिन में कई पुरानी तारीख की एंट्री|Many back-dated entries in a day', COL.slow], oldapp: ['पुराना ऐप वर्ज़न|Old app version', COL.powder],
   lowcov: ['कम कवरेज पर आकलन|Assessment at low coverage', COL.gold], untaught: ['बिना पढ़ाई इकाई का आकलन|Assessment of untaught unit', COL.gold], samemk: ['सबके एक जैसे अंक|Identical marks', COL.red], retest: ['पुनः आकलन|Re-test', COL.grey],
   visitnear: ['विज़िट फ़ोटो स्कूल के पास|Visit photo near school', COL.red], visitnogps: ['विज़िट बिना लोकेशन|Visit without location', COL.slow], durodd: ['असामान्य अवधि|Unusual duration', COL.gold], ojtlate: ['OJT पूर्ण नहीं भरी|OJT not completed', COL.red], visitlate: ['योजना वाली विज़िट बाकी|Planned visit pending', COL.slow] };
@@ -378,7 +376,8 @@ PAGE_FN.industry = function (c) {
   table(body('cIE'), 'experts', [
     { l: L('नाम', 'Name'), v: function (x) { return x[2]; } }, { l: L('पद', 'Designation'), v: function (x) { return x[3]; } }, { l: L('प्रकार', 'Type'), v: function (x) { return x[4] === 'Independent' ? L('स्वतंत्र', 'Independent') : L('संस्था से', 'From org'); } },
     { l: L('संस्था / दुकान', 'Org / shop'), v: function (x) { return x[5]; } }, { l: L('विशेषज्ञता', 'Expertise'), v: function (x) { return x[6]; } }, { l: L('ज़िला', 'District'), v: function (x) { return x[7]; } },
-    { l: L('गेस्ट लेक्चर', 'Guest lectures'), num: 1, v: function (x) { return (byExp[x[0]] || {}).guest || 0; } }, { l: L('छात्र-उपस्थिति', 'Student attendances'), num: 1, v: function (x) { return (byExp[x[0]] || {}).students || 0; } }
+    { l: L('गेस्ट लेक्चर', 'Guest lectures'), num: 1, v: function (x) { return (byExp[x[0]] || {}).guest || 0; } }, { l: L('छात्र-उपस्थिति', 'Student attendances'), num: 1, v: function (x) { return (byExp[x[0]] || {}).students || 0; } },
+    { l: L('अगले साल भी आएँगे', 'Coming again'), v: function (x) { var g = x[9]; return g ? L('हाँ ', 'yes ') + g.yes + ' · ' + L('शायद ', 'maybe ') + g.maybe + ' · ' + L('नहीं ', 'no ') + g.no : '—'; } }
   ], exps, { sort: 6, dir: -1 });
 };
 

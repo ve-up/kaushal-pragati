@@ -168,7 +168,6 @@ function viewActivityForm(atype, id) {
       unitRows(sec).filter(function (u) { return (f.units || []).indexOf(u.key) >= 0; }).forEach(function (u) { u.ids.forEach(function (id) { var lo = loById(sec, id); (lo && lo.pa || []).forEach(function (t) { t = String(t).trim().slice(0, 70); if (t && !seen[t] && saw.length < 10) { seen[t] = 1; saw.push(t); } }); }); });
       if (saw.length) html += '<label>' + L('छात्रों ने क्या देखा / सीखा?', 'What did students see / learn?') + '</label>' + chipsHtml('saw', saw, f.saw || []);
     }
-    if ((atype === 'visit' || atype === 'ojt') && !plan) html += '<label>' + L('क्या यह संस्था अगले साल भी जुड़ेगी?', 'Will this organisation join again next year?') + ' <span class="req">*</span></label><div class="seg" id="aAgain">' + AGAIN.map(function (r) { return '<button type="button" data-v="' + r[0] + '" class="' + (f.orgAgain === r[0] ? 'on' : '') + '">' + LL(r[1]) + '</button>'; }).join('') + '</div>';
     // students
     if (atype === 'ojt') {
       var list = activeStudents(sec);
@@ -232,7 +231,6 @@ function viewActivityForm(atype, id) {
     $$('#ojtStu [data-ost]').forEach(function (b) { b.onclick = function () { b.classList.toggle('ab'); }; });
     $$('#aLos [data-lo]').forEach(function (b) { b.onclick = function () { b.classList.toggle('on'); }; });
     $$('#aTerm button').forEach(function (b) { b.onclick = function () { f.term = b.dataset.v; $$('#aTerm button').forEach(function (x) { x.classList.toggle('on', x === b); }); }; });
-    $$('#aAgain button').forEach(function (b) { b.onclick = function () { f.orgAgain = b.dataset.v; $$('#aAgain button').forEach(function (x) { x.classList.toggle('on', x === b); }); }; });
     $$('#aRate button').forEach(function (b) { b.onclick = function () { f.rating = b.dataset.v; $$('#aRate button').forEach(function (x) { x.classList.toggle('on', x === b); }); }; });
     bindChips(document);
     ['#aT1', '#aT2'].forEach(function (q) { var t = $(q); if (t) t.onchange = function () { collect(); $('#aHrsTxt').textContent = f.hours ? L('अवधि: ', 'Duration: ') + f.hours + ' h' : ''; }; });
@@ -319,7 +317,6 @@ function validateActivity(f) {
     }
   }
   if (f._photoReq && !f.photo) e.push(L('फ़ोटो आवश्यक है', 'Photo is required'));
-  if ((f.atype === 'visit' || f.atype === 'ojt') && !plan && !f.orgAgain) e.push(L('बताएँ – क्या संस्था अगले साल भी जुड़ेगी?', 'Say whether the organisation will join again next year'));
   if (e.length) return showErrors(e);
   if (f.atype === 'visit' && !plan) f.visitNo = activitiesOf(sec, 'visit').filter(function (a) { return a.id !== f.id; }).length + 1;
   if (f.atype === 'ojt') f.roster = (f.students && f.students.length ? f.students : activeStudents(sec).map(function (x) { return x.id; }));

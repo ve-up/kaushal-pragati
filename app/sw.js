@@ -1,5 +1,5 @@
 /* Kaushal Pragati – service worker (offline app shell) */
-var VERSION = 'kp-v2.0.0';
+var VERSION = 'kp-v2.0.1';
 var SHELL = ['./', 'index.html', 'config.js', 'kpupdate.js', 'css/app.css', 'js/core.js', 'js/engine.js', 'js/calc.js', 'js/diary.js', 'js/activity.js', 'js/secure.js', 'js/v18.js', 'js/c19.js', 'js/setup.js', 'js/forms.js', 'js/views.js', 'js/main.js', 'js/v2stu.js', 'js/v2ui.js', 'js/v2day.js', 'js/native.js', 'js/lib/xlsx.full.min.js', 'fonts/fonts.css',
   'manifest.webmanifest', 'icons/icon-192.png', 'icons/icon-512.png', 'data/jobroles.json', 'data/vtps.json', 'data/schools.json'];
 

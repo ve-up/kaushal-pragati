@@ -9,7 +9,7 @@
  * Users tab: UserID (no "-" in ID), VT Name, Mobile, Password (plain; auto-hashed at first login or via menu).
  */
 
-var APP_VERSION = '2.0.0';   // v1.7: also sent to phones as appLatest – an older app shows the "update" banner
+var APP_VERSION = '2.0.1';   // v1.7: also sent to phones as appLatest – an older app shows the "update" banner
 var TOKEN_DAYS = 60;
 var BACKUP_KEEP_DAYS = 30;
 var SYNCLOG_KEEP_DAYS = 180;
@@ -601,15 +601,15 @@ function placeId_(k, o) {
   var d = String(o.district || '').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'UP', b = String(o.block || '').replace(/[^A-Za-z]/g, '').slice(0, 3).toUpperCase() || 'XX';
   return pre + '-' + d + '-' + b + '-' + Utilities.getUuid().replace(/-/g, '').slice(0, 5).toUpperCase();
 }
-/* an Admin-uploaded place may be used by every VT: a VT can only add his own school's distance to it */
-function mergeDistances_(ex, o) { var x = JSON.parse(JSON.stringify(ex)); x.distances = Object.assign({}, ex.distances || {}, o.distances || {}); return x; }
+/* a shared place / resource person (Admin's or another VT's): a VT can only add his own school's distance and next-year answer (v2.0.1) */
+function mergeDistances_(ex, o) { var x = JSON.parse(JSON.stringify(ex)); x.distances = Object.assign({}, ex.distances || {}, o.distances || {}); x.again = Object.assign({}, ex.again || {}, o.again || {}); return x; }
 
 function saveMasterRows_(uid, k, rows, isAdmin) {
   var t = now_();
     var tab = k === 'org' ? 'Organisations' : 'Experts', ix = idIndex_(sheet_(tab)), keep = [], denied = [];
     rows.forEach(function (o) {
       var at = ix[o.id];
-      if (at) { var ex = rawAt_(tab, at); if (!isAdmin && ex.createdBy && ex.createdBy !== uid && !ex.adminUploaded) { denied.push(o.id); return; } if (!isAdmin && ex.adminUploaded && ex.createdBy !== uid) { o = mergeDistances_(ex, o); } sheet_('Master_History').appendRow([k, o.id, txt_(ex.placeId), new Date(), uid, JSON.stringify(ex)]); o.placeId = o.placeId || ex.placeId; o.distances = Object.assign({}, ex.distances || {}, o.distances || {}); }
+      if (at) { var ex = rawAt_(tab, at); if (!isAdmin && (ex.adminUploaded || ex.createdBy) && ex.createdBy !== uid) { o = mergeDistances_(ex, o); } sheet_('Master_History').appendRow([k, o.id, txt_(ex.placeId), new Date(), uid, JSON.stringify(ex)]); o.placeId = o.placeId || ex.placeId; o.distances = Object.assign({}, ex.distances || {}, o.distances || {}); }
       if (!o.placeId) o.placeId = placeId_(k, o);
       o.createdBy = o.createdBy || uid; keep.push(o);
     });

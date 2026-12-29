@@ -9,15 +9,14 @@ var ADMIN_ROLES = ['SuperAdmin', 'StateViewer', 'DistrictViewer', 'VTPViewer', '
 
 /* -------- every editable rule: key, default, type, min, max, group, Hindi label, description -------- */
 var RULE_DEFS = [
-  ['verify_hours_pct', 50, 'number', 0, 100, 'सत्यापन', 'सत्यापन: न्यूनतम घंटे (% निर्धारित)', 'LO "सत्यापित-पूर्ण" तभी जब दर्ज घंटे निर्धारित घंटों के इतने % हों'],
-  ['verify_tick_pct', 60, 'number', 0, 100, 'सत्यापन', 'सत्यापन: न्यूनतम टॉपिक/गतिविधि टिक (%)', 'LO के टॉपिक+गतिविधियों में से इतने % टिक होने चाहिए'],
-  ['verify_practical_pct', 50, 'number', 0, 100, 'सत्यापन', 'सत्यापन: प्रैक्टिकल घंटे (निर्धारित प्रैक्टिकल का %)', 'प्रायोगिक LO में दर्ज प्रैक्टिकल घंटे कम से कम इतने % हों'],
-  ['verify_photo_required', true, 'bool', '', '', 'सत्यापन', 'सत्यापन: प्रायोगिक LO में फ़ोटो सहित प्रायोगिक सत्र ज़रूरी', 'हाँ = प्रायोगिक LO के लिए फ़ोटो वाला प्रायोगिक/मिश्रित सत्र अनिवार्य'],
-  ['credit_cap_pct', 80, 'number', 0, 100, 'सत्यापन', 'असत्यापित LO का अधिकतम क्रेडिट (% निर्धारित)', 'सत्यापित न होने तक LO को अधिकतम इतना क्रेडिट'],
+  ['complete_tick_pct', 100, 'number', 0, 100, 'LO पूरा होना', 'LO पूरा: थ्योरी टॉपिक और प्रायोगिक गतिविधियाँ टिक (%)', 'v2.0.1: LO अपने-आप "पूरा" तभी जब सत्रों में इतने % टॉपिक व इतनी % गतिविधियाँ टिक हो चुकी हों (अलग-अलग)'],
+  ['verify_hours_pct', 50, 'number', 0, 100, 'LO पूरा होना', 'LO पूरा: न्यूनतम घंटे (% निर्धारित)', 'LO "पूरा" तभी जब दर्ज घंटे निर्धारित घंटों के इतने % हों (टॉपिक-सूची न हो तो 100%)'],
+  ['verify_practical_pct', 50, 'number', 0, 100, 'LO पूरा होना', 'LO पूरा: प्रैक्टिकल घंटे (निर्धारित प्रैक्टिकल का %)', 'प्रायोगिक LO में दर्ज प्रैक्टिकल घंटे कम से कम इतने % हों'],
+  ['verify_photo_required', true, 'bool', '', '', 'LO पूरा होना', 'LO पूरा: प्रायोगिक LO में फ़ोटो सहित प्रायोगिक सत्र ज़रूरी', 'हाँ = प्रायोगिक LO के लिए फ़ोटो वाला प्रायोगिक/मिश्रित सत्र अनिवार्य'],
+  ['credit_cap_pct', 80, 'number', 0, 100, 'LO पूरा होना', 'अधूरे LO का अधिकतम क्रेडिट (% निर्धारित)', 'LO पूरा होने तक उसे अधिकतम इतना क्रेडिट'],
   ['pace_green', 90, 'number', 0, 200, 'Pace व स्थिति', '🟢 समय पर: Pace ≥ %', ''],
   ['pace_amber', 70, 'number', 0, 200, 'Pace व स्थिति', '🟡 थोड़ा पीछे: Pace ≥ % (इससे कम 🔴)', ''],
   ['fast_pct', 130, 'number', 100, 500, 'Pace व स्थिति', '⬆ बहुत तेज़: कवरेज बनाम समय > %', ''],
-  ['rush_pct', 50, 'number', 0, 100, 'Pace व स्थिति', '⚡ जल्दी पूर्ण LO: घंटे < % निर्धारित', ''],
   ['drag_pct', 150, 'number', 100, 500, 'Pace व स्थिति', '🐢 लंबा खिंचा LO: घंटे > % निर्धारित', ''],
   ['practical_share_warn', 35, 'number', 0, 100, 'Pace व स्थिति', 'प्रायोगिक हिस्सा चेतावनी: < %', ''],
   ['remedial_exposure_pct', 65, 'number', 0, 100, 'छात्र', 'उपचारात्मक: एक्सपोज़र < %', ''],
@@ -323,6 +322,13 @@ function adminHandle_(req) {
       if (String(nv) === String(r[1])) return;
       sh.getRange(i + 2, 2).setValue(nv); sh.getRange(i + 2, 10, 1, 2).setValues([[new Date(), a.uid]]);
       logChange_(a.uid, 'Admin App', 'Rules', r[0], 'Value', r[1], nv); changed++;
+    });
+    // v2.0.1: a rule added in a new version (e.g. complete_tick_pct) may not have a row yet – add it
+    var have = {}; v.forEach(function (r) { have[r[0]] = 1; });
+    Object.keys(req.values || {}).forEach(function (k) {
+      var d = RULE_DEFS.filter(function (x) { return x[0] === k; })[0]; if (!d || have[k]) return;
+      var nv = d[2] === 'number' ? Number(req.values[k]) : d[2] === 'bool' ? (req.values[k] === true || String(req.values[k]) === 'true') : req.values[k];
+      sh.appendRow([d[0], nv, d[2], d[3], d[4], d[5], d[6], d[7], d[1], new Date(), a.uid]); logChange_(a.uid, 'Admin App', 'Rules', k, 'Value', '', nv); changed++;
     });
     return { ok: true, changed: changed, version: changed ? bump_('RULES_VER') : ver_('RULES_VER') };
   }

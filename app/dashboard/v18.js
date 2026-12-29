@@ -5,7 +5,7 @@ PAGES.splice(0, 0, ['brief', '📱', 'संक्षेप (मोबाइल)
 QT.shareddev = ['एक फ़ोन से कई VT|One phone, several VTs', COL.red];
 QT.oddtime = ['स्कूल समय से बाहर Check-in|Check-in outside school hours', COL.slow];
 var QGROUP = [
-  ['सत्र व उपस्थिति|Sessions & attendance', ['dup', 'late', 'rush', 'drag', 'full', 'miss', 'ttdiff', 'nolab', 'void', 'bulkback']],
+  ['सत्र व उपस्थिति|Sessions & attendance', ['dup', 'late', 'drag', 'full', 'miss', 'ttdiff', 'nolab', 'void', 'bulkback']],
   ['फ़ोटो, लोकेशन व फ़ोन|Photos, location & phone', ['nophoto', 'gps', 'nogps', 'dupphoto', 'visitnear', 'visitnogps', 'oddtime', 'shareddev']],
   ['गतिविधि व आकलन|Activities & assessment', ['lowcov', 'untaught', 'samemk', 'retest', 'durodd', 'ojtlate', 'visitlate']],
   ['तकनीकी|Technical', ['appdiff', 'oldapp', 'nosec']]];

@@ -5,7 +5,7 @@ var $ = function (s, r) { return (r || document).querySelector(s); };
 var $$ = function (s, r) { return Array.prototype.slice.call((r || document).querySelectorAll(s)); };
 
 /* ---------- rules (set by the Admin app; these are only the defaults) ---------- */
-var RULE_DEFAULTS = { verify_hours_pct: 50, verify_tick_pct: 60, verify_photo_required: true, verify_practical_pct: 50, credit_cap_pct: 80, pace_green: 90, pace_amber: 70, fast_pct: 130, rush_pct: 50, drag_pct: 150,
+var RULE_DEFAULTS = { complete_tick_pct: 100, verify_hours_pct: 50, verify_photo_required: true, verify_practical_pct: 50, credit_cap_pct: 80, pace_green: 90, pace_amber: 70, fast_pct: 130, drag_pct: 150,
   practical_share_warn: 35, remedial_exposure_pct: 65, remedial_consecutive: 3, attendance_warn_pct: 50, age_tolerance: 2, backdate_days: 2, activity_backdate_days: 2, ojt_backdate_days: 90,
   late_hour: 18, max_lo_per_session: 2, w4_theory_streak: 3, checkin_required: true, checkin_gps_required: true, practical_photo_required: true, min_void_reason_chars: 5, field_visit_default: 3,
   reminder_hours: 48, offline_login_days: 30, pin_idle_min: 5, term_start_default: '04-01', term_end_default: '02-28',
